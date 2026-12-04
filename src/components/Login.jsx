@@ -114,13 +114,12 @@ const Login = () => {
         <div className="login-header">
 
           <div className="nexus-logo">
-
-            <div className="logo-ring logo-ring-one"></div>
-
-            <div className="logo-ring logo-ring-two"></div>
-
-            <div className="logo-center"></div>
-
+            <img
+              src={`${import.meta.env.BASE_URL}college-logo.png`}
+              alt="Kamaraj College emblem"
+              className="logo-image"
+              draggable="false"
+            />
           </div>
 
           <h1>

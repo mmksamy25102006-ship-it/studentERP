@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CollegeIntro from "./components/CollegeIntro";
 
 import { useAuth } from "./context/AuthContext";
 
@@ -718,6 +719,25 @@ function DashboardLayout() {
 // =====================================================
 
 function App() {
+  const INTRO_SESSION_KEY = "nexusIntroSeen";
+  const [showIntro, setShowIntro] = useState(() => {
+    try {
+      return sessionStorage.getItem(INTRO_SESSION_KEY) !== "1";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleIntroComplete = () => {
+    try {
+      sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+    } catch {
+      // Keep the app usable even when sessionStorage is unavailable.
+    }
+
+    setShowIntro(false);
+  };
+
   return (
     <ThemeProvider>
 
@@ -731,7 +751,11 @@ function App() {
         <NotificationProvider>
 
 <BrowserRouter basename="/studentERP">
+            {showIntro && (
+              <CollegeIntro onComplete={handleIntroComplete} />
+            )}
 
+            <div style={{ visibility: showIntro ? "hidden" : "visible" }}>
             <Routes>
 
               {/* =========================================
@@ -765,6 +789,7 @@ function App() {
               />
 
             </Routes>
+            </div>
 
           </BrowserRouter>
 
