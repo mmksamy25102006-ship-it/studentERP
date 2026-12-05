@@ -126,22 +126,22 @@ const Login = () => {
             {formData.role === "student" && (
               <>
               kamaraj college <br />
-                Student
-                <span>ERP</span>
+                <span className="login-roleheadingspan1">Student</span>
+                <span className="login-roleheadingspan2">ERP</span>
               </>
             )}
             {formData.role === "faculty" && (
               <>
               kamaraj college <br />
-                Faculty
-                <span>ERP</span>
+                 <span className="login-roleheadingspan1">Faculty</span>
+                <span className="login-roleheadingspan2">ERP</span>
               </>
             )}
             {formData.role === "admin" && (
               <>
               kamaraj college <br />
-                Admin
-                <span>ERP</span>
+                 <span className="login-roleheadingspan1">Admin</span>
+                <span className="login-roleheadingspan2">ERP</span>
               </>
             )}
           </h1>
@@ -203,92 +203,96 @@ const Login = () => {
 
         </div>
 
-        {/* Login Form */}
-        <form onSubmit={handleLogin} className="login-form">
+     
+{/* Login Form */}
+<form onSubmit={handleLogin} className="login-form">
 
-          {/* Email */}
-          <div className="form-grouplogin">
+  {/* Email */}
+  <div className="form-grouplogin">
 
-            <label>Email Address</label>
+    <label htmlFor="login-email">Email Address</label>
 
-            <div className="input-box-login">
+    <div className="input-box-login">
 
-              <FaEnvelope className="input-icon" />
+      <FaEnvelope className="input-icon" />
 
-              <input
-                type="email"
-                name="email"
-                placeholder="you@gmail.com"
-                value={formData.email}
-                onChange={handleChange}
-                autoComplete="email"
-              />
+      <input
+        id="login-email"
+        type="email"
+        name="email"
+        placeholder="you@gmail.com"
+        value={formData.email}
+        onChange={handleChange}
+        autoComplete="email"
+      />
 
-            </div>
+    </div>
 
-          </div>
+  </div>
 
-          {/* Password */}
-          <div className="form-grouplogin">
+  {/* Password */}
+  <div className="form-grouplogin">
 
-            <label>Password</label>
+    <label htmlFor="login-password">Password</label>
 
-            <div className="input-box-login">
+    <div className="input-box-login">
 
-              <FaLock className="input-icon" />
+      <FaLock className="input-icon" />
 
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={handleChange}
-                autoComplete="new-password"
-              />
+      <input
+        id="login-password"
+        type={showPassword ? "text" : "password"}
+        name="password"
+        placeholder="••••••••"
+        value={formData.password}
+        onChange={handleChange}
+        autoComplete="current-password"
+      />
 
-              <span
-                className="password-toggle"
-                onClick={() =>
-                  setShowPassword(!showPassword)
-                }
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </span>
+      <span
+        className="password-toggle"
+        onClick={() =>
+          setShowPassword(!showPassword)
+        }
+      >
+        {showPassword ? <FaEyeSlash /> : <FaEye />}
+      </span>
 
-            </div>
+    </div>
 
-          </div>
+  </div>
 
-          {/* Remember + Forgot */}
-          <div className="login-options">
+  {/* Remember + Forgot */}
+  <div className="login-options">
 
-            <label className="remember-me">
+    <label className="remember-me">
 
-              <input type="checkbox" />
+      <input type="checkbox" />
 
-              <span>Remember me</span>
+      <span>Remember me</span>
 
-            </label>
+    </label>
 
-            <button
-              type="button"
-              className="forgot-password"
-            >
-              Forgot Password?
-            </button>
+    <button
+      type="button"
+      className="forgot-password"
+    >
+      Forgot Password?
+    </button>
 
-          </div>
+  </div>
 
-          {/* Login Button */}
-          <button
-            type="submit"
-            className="login-btn"
-            disabled={loading}
-          >
-            {loading ? "Logging in..." : "Login"}
-          </button>
+  {/* Login Button */}
+  <button
+    type="submit"
+    className="login-btn"
+    disabled={loading}
+  >
+    {loading ? "Logging in..." : "Login"}
+  </button>
 
-        </form>
+</form>
+
 
         {/* Footer */}
         <div className="login-footer">

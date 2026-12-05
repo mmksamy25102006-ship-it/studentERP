@@ -399,8 +399,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       </div>
         {sidebarOpen ? (
           <div>
-            <h2>kamaraj</h2>
-            <h3>college ERP</h3>
+            <h2>kamaraj<br />college</h2>
+            <h3>ERP</h3>
             <span>AI College Assistant</span>
           </div>
         ) : (

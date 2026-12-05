@@ -215,7 +215,7 @@
 .login-header h1 {
   margin: 9px 0 7px;
 
-  color: #0f172a;
+  color:#7F1B1B;
 
   font-size: 24px;
 
@@ -224,8 +224,19 @@
   letter-spacing: 0.5px;
 }
 
+.login-roleheadingspan1{
+  margin: 9px 0 7px;
 
-.login-header h1 span {
+  color:#3f51b5;
+
+  font-size: 24px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.5px;
+}
+
+.login-roleheadingspan2{
   margin-left: 5px;
 
   color: #4f46e5;

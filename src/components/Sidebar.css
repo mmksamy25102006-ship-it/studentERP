@@ -631,8 +631,8 @@
 }
 
 [data-theme="light"] .sidebar-logo h2,
-.light-theme .sidebar-logo h2 {
-    color: #172554;
+.light-theme .sidebar-logo h2  {
+    color: #7F1B1B;
 }
 
 [data-theme="light"] .sidebar-logo span,
