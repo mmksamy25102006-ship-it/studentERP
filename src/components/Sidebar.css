@@ -138,49 +138,40 @@
 ========================================================= */
 
 .sidebar-logo-icon {
-    width: 44px;
-    height: 44px;
+    width: 62px;
+    height: 62px;
 
-    min-width: 44px;
+    min-width: 62px;
 
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
 
-    font-size: 23px;
+    border-radius: 50%;
+    overflow: hidden;
 
-    color: #38bdf8;
+    background: #ffffff;
 
-    border-radius: 13px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
 
-    background:
-        linear-gradient(
-            145deg,
-            rgba(56, 189, 248, 0.16),
-            rgba(37, 99, 235, 0.10)
-        );
-
-    border:
-        1px solid rgba(56, 189, 248, 0.25);
-
-    box-shadow:
-        0 8px 25px rgba(14, 165, 233, 0.12);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
 
     transition: 0.3s ease;
 }
 
+.sidebar-logo-image {
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}
+
 .sidebar-logo-icon:hover {
     transform: translateY(-2px) scale(1.04);
-
-    background:
-        linear-gradient(
-            145deg,
-            rgba(56, 189, 248, 0.24),
-            rgba(37, 99, 235, 0.16)
-        );
-
-    box-shadow:
-        0 10px 30px rgba(56, 189, 248, 0.20);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
 }
 
 
@@ -188,7 +179,7 @@
    LOGO TEXT
 ========================================================= */
 
-.sidebar-logo > div:last-child {
+.sidebar-logo-text {
     min-width: 0;
     overflow: hidden;
 }
@@ -206,6 +197,19 @@
     color: #f8fafc;
 
     white-space: nowrap;
+}
+
+.sidebar-logo h3 {
+    margin: 4px 0 0;
+
+    font-size: 12px;
+    line-height: 1.2;
+
+    font-weight: 700;
+
+    letter-spacing: 1.8px;
+
+    color: #818cf8;
 }
 
 .sidebar-logo span {
@@ -226,25 +230,21 @@
    COLLAPSED LOGO
 ========================================================= */
 
-.collapsed-logo {
-    font-size: 23px;
-    font-weight: 800;
-
-    color: #38bdf8;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 .sidebar.collapsed .sidebar-logo {
     justify-content: center;
 
     padding: 18px 0;
+    gap: 0;
 }
 
-.sidebar.collapsed .sidebar-logo > div:last-child {
+.sidebar.collapsed .sidebar-logo-text {
     display: none;
+}
+
+.sidebar.collapsed .sidebar-logo-icon {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
 }
 
 
@@ -635,6 +635,11 @@
     color: #7F1B1B;
 }
 
+[data-theme="light"] .sidebar-logo h3,
+.light-theme .sidebar-logo h3 {
+    color: #4f46e5;
+}
+
 [data-theme="light"] .sidebar-logo span,
 .light-theme .sidebar-logo span {
     color: #64748b;
@@ -642,20 +647,11 @@
 
 [data-theme="light"] .sidebar-logo-icon,
 .light-theme .sidebar-logo-icon {
-    color: #2563eb;
+    background: #ffffff;
 
-    background:
-        linear-gradient(
-            145deg,
-            rgba(37, 99, 235, 0.10),
-            rgba(56, 189, 248, 0.08)
-        );
+    border-color: rgba(148, 163, 184, 0.2);
 
-    border-color:
-        rgba(37, 99, 235, 0.16);
-
-    box-shadow:
-        0 6px 20px rgba(37, 99, 235, 0.08);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
 }
 
 
@@ -816,12 +812,10 @@
     }
 
     .sidebar-logo-icon {
-        width: 40px;
-        height: 40px;
+        width: 48px;
+        height: 48px;
 
-        min-width: 40px;
-
-        font-size: 21px;
+        min-width: 48px;
     }
 
     .sidebar-logo h2 {
@@ -987,12 +981,10 @@
     }
 
     .sidebar-logo-icon {
-        width: 42px;
-        height: 42px;
+        width: 50px;
+        height: 50px;
 
-        min-width: 42px;
-
-        font-size: 22px;
+        min-width: 50px;
     }
 
     .sidebar-logo h2 {
@@ -1098,14 +1090,12 @@
     }
 
     .sidebar-logo-icon {
-        width: 40px;
-        height: 40px;
+        width: 48px;
+        height: 48px;
 
-        min-width: 40px;
+        min-width: 48px;
 
-        font-size: 21px;
-
-        border-radius: 11px;
+        border-radius: 50%;
     }
 
     .sidebar-logo h2 {

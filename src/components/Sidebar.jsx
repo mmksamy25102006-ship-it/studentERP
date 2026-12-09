@@ -394,18 +394,19 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
 
       <div className="sidebar-logo">
 
-      <div className="sidebar-logo-icon">
-        <FaUserGraduate />
-      </div>
-        {sidebarOpen ? (
-          <div>
+        <div className="sidebar-logo-icon">
+          <img
+            src={`${import.meta.env.BASE_URL}college-logo.png`}
+            alt="Kamaraj College emblem"
+            className="sidebar-logo-image"
+            draggable="false"
+          />
+        </div>
+        {sidebarOpen && (
+          <div className="sidebar-logo-text">
             <h2>kamaraj<br />college</h2>
             <h3>ERP</h3>
             <span>AI College Assistant</span>
-          </div>
-        ) : (
-          <div className="collapsed-logo">
-            N
           </div>
         )}
 
