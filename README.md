@@ -397,3 +397,12 @@ Faculty users can access:
 Login ID: STU001
 Password: student123
 Role: Student
+
+## Copyright
+
+© 2026 Muthukumarasamy. All rights reserved.
+
+This project is presented for portfolio review
+and educational evaluation.
+
+Contact the author for permission to reuse any code.
