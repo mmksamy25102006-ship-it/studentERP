@@ -41,6 +41,7 @@ import Profile from "./pages/Profile";
 // Faculty
 import MyClasses from "./pages/faculty/MyClasses";
 import FacultyAttendance from "./pages/faculty/FacultyAttendance";
+import FacultyGeneralAttendance from "./pages/faculty/FacultyGeneralAttendance";
 import FacultyMarks from "./pages/faculty/FacultyMarks";
 import FacultyAssignments from "./pages/faculty/FacultyAssignments";
 import FacultyTimetable from "./pages/faculty/FacultyTimetable";
@@ -543,6 +544,15 @@ function DashboardLayout() {
               element={
                 <FacultyOnly>
                   <FacultyAttendance />
+                </FacultyOnly>
+              }
+            />
+
+            <Route
+              path="/faculty/general-attendance"
+              element={
+                <FacultyOnly>
+                  <FacultyGeneralAttendance />
                 </FacultyOnly>
               }
             />

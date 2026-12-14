@@ -29,6 +29,7 @@ const feeRoutes = require("./routes/feeRoutes");
 const libraryRoutes = require("./routes/libraryRoutes");
 const requestRoutes = require("./routes/requestRoutes");
 const facultyRequestRoutes = require("./routes/facultyRequestRoutes");
+const generalAttendanceRoutes = require("./routes/generalAttendanceRoutes");
 // Initialize Express
 const app = express();
 
@@ -114,6 +115,9 @@ app.use(
   "/api/faculty-requests",
   facultyRequestRoutes
 );
+
+// General Attendance (separate from period-wise attendance)
+app.use("/api/general-attendance", generalAttendanceRoutes);
 
 // =========================
 // 404 Route

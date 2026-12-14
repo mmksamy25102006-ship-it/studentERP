@@ -8,6 +8,7 @@ import {
   FaHome,
   FaUserGraduate,
   FaClipboardCheck,
+  FaCalendarCheck,
   FaChartLine,
   FaCalendarAlt,
   FaMoneyBillWave,
@@ -137,6 +138,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       title: "Attendance",
       icon: <FaClipboardCheck />,
       path: "/faculty/attendance",
+    },
+    {
+      title: "General Attendance",
+      icon: <FaCalendarCheck />,
+      path: "/faculty/general-attendance",
     },
     {
       title: "Marks",
