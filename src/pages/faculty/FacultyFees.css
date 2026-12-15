@@ -1,0 +1,23 @@
+@import "./PendingFeeDetails.css";
+
+.pfd-faculty .pfd-title-icon {
+  background: #eff6ff;
+  border-color: #dbeafe;
+  color: #2563eb;
+}
+
+.pfd-faculty .pfd-summary-pending .pfd-summary-icon {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.dark-theme .pfd-faculty .pfd-title-icon {
+  background: #132337;
+  border-color: #1e3a52;
+  color: #38bdf8;
+}
+
+.dark-theme .pfd-faculty .pfd-summary-pending .pfd-summary-icon {
+  background: rgba(251, 146, 60, 0.1);
+  color: #fb923c;
+}

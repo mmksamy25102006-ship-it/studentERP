@@ -180,6 +180,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       path: "/faculty/requests",
     },
     {
+      title: "Pending Fee Details",
+      icon: <FaMoneyBillWave />,
+      path: "/faculty/pending-fees",
+    },
+    {
       title: "Profile",
       icon: <FaUserTie />,
       path: "/faculty/profile",
@@ -220,6 +225,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       title: "My Department",
       icon: <FaBuilding />,
       path: "/hod/department",
+    },
+    {
+      title: "Department Fee Details",
+      icon: <FaMoneyBillWave />,
+      path: "/hod/fees",
     },
     {
       title: "My Leave",

@@ -50,6 +50,7 @@ import FacultyProfile from "./pages/FacultyProfile";
 import FacultyLibrary from "./pages/faculty/FacultyLibrary";
 import FacultyRequests from "./pages/faculty/FacultyRequests";
 import FacultyLeave from "./pages/faculty/FacultyLeave";
+import FacultyFees from "./pages/faculty/FacultyFees";
 
 // Head of Department
 // The HOD is a faculty member with the isHod flag, so
@@ -58,6 +59,7 @@ import HodDashboard from "./pages/hod/HodDashboard";
 import HodFacultyRequests from "./pages/hod/HodFacultyRequests";
 import HodStudentRequests from "./pages/hod/HodStudentRequests";
 import HodDepartment from "./pages/hod/HodDepartment";
+import HodFees from "./pages/hod/HodFees";
 
 // Principal
 // The principal is a faculty member with the isPrincipal
@@ -611,6 +613,15 @@ function DashboardLayout() {
               }
             />
 
+            <Route
+              path="/faculty/pending-fees"
+              element={
+                <FacultyOnly>
+                  <FacultyFees />
+                </FacultyOnly>
+              }
+            />
+
             {/* =========================================
                 HEAD OF DEPARTMENT
             ========================================= */}
@@ -647,6 +658,15 @@ function DashboardLayout() {
               element={
                 <HodOnly>
                   <HodDepartment />
+                </HodOnly>
+              }
+            />
+
+            <Route
+              path="/hod/fees"
+              element={
+                <HodOnly>
+                  <HodFees />
                 </HodOnly>
               }
             />

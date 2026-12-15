@@ -8,34 +8,28 @@ const {
   isAdmin,
 } = require("../middleware/authMiddleware");
 
+const {
+  getFacultyPendingFees,
+  getDepartmentPendingFees,
+  getScopedFeeRegNos,
+} = require("../controllers/feeDetailsController");
+
 // =====================================================
 // GET FEES
 //
-// Faculty and admin see every record. A student only
-// ever receives their own, filtered here on the server
-// rather than in the browser.
+// Admin sees every record. Everyone else is scoped here
+// on the server rather than in the browser: a student
+// gets their own record, a faculty member only their
+// assigned classes, and an HOD only their department.
 // =====================================================
 
 router.get("/", verifyToken, async (req, res) => {
   try {
     const filter = {};
+    const scopedRegNos = await getScopedFeeRegNos(req.user);
 
-    if (req.user.role === "student") {
-      const studentId = String(
-        req.user.studentId || ""
-      )
-        .trim()
-        .toUpperCase();
-
-      if (!studentId) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "Your account has no student ID. Contact the admin.",
-        });
-      }
-
-      filter.regNo = studentId;
+    if (scopedRegNos !== null) {
+      filter.regNo = { $in: scopedRegNos };
     }
 
     const fees = await Fee.find(filter).sort({
@@ -55,6 +49,26 @@ router.get("/", verifyToken, async (req, res) => {
     });
   }
 });
+
+// =====================================================
+// SCOPED FEE DETAILS
+//
+// These routes must be declared before /:id. Faculty and
+// HOD scopes come from the authenticated user and the
+// existing class assignments, never from query values.
+// =====================================================
+
+router.get(
+  "/faculty/pending",
+  verifyToken,
+  getFacultyPendingFees
+);
+
+router.get(
+  "/department/pending",
+  verifyToken,
+  getDepartmentPendingFees
+);
 
 // =====================================================
 // CREATE FEE
