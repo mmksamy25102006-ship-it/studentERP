@@ -61,6 +61,31 @@ const attendanceSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+
+    // Optional class context (backward compatible; legacy records may be empty)
+    semester: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    section: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    department: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    year: {
+      type: String,
+      trim: true,
+      default: "",
+    },
   },
   {
     timestamps: true,

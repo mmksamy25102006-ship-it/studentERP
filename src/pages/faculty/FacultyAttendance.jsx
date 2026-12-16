@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import {
   FaCalendarCheck,
@@ -91,6 +92,48 @@ const FacultyAttendance = () => {
 
   const [subject, setSubject] =
     useState("");
+
+  const [searchParams] = useSearchParams();
+  const [prefillApplied, setPrefillApplied] = useState(false);
+  const [prefillContext, setPrefillContext] = useState({
+    semester: "",
+    section: "",
+    department: "",
+    year: "",
+  });
+
+  /* =======================================================
+     URL PREFILL (from Attendance Calendar)
+     ======================================================= */
+
+  useEffect(() => {
+    if (prefillApplied) return;
+
+    const dateParam = searchParams.get("date");
+    const subjectParam = (searchParams.get("subject") || "").trim();
+    const semesterParam = (searchParams.get("semester") || "").trim();
+    const sectionParam = (searchParams.get("section") || "").trim();
+    const departmentParam = (searchParams.get("department") || "").trim();
+    const yearParam = (searchParams.get("year") || "").trim();
+
+    if (!dateParam && !subjectParam && !semesterParam && !sectionParam && !departmentParam && !yearParam) {
+      setPrefillApplied(true);
+      return;
+    }
+
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      setSelectedDate(dateParam);
+    }
+
+    setPrefillContext({
+      semester: semesterParam,
+      section: sectionParam,
+      department: departmentParam,
+      year: yearParam,
+    });
+
+    setPrefillApplied(true);
+  }, [searchParams, prefillApplied]);
 
   /* =======================================================
      GET DAY NAME
@@ -186,8 +229,14 @@ const FacultyAttendance = () => {
       );
 
     if (!exists) {
-      const first =
-        selectedDaySchedule[0];
+      const subjectParam = (searchParams.get("subject") || "").trim().toLowerCase();
+      const matched = subjectParam
+        ? selectedDaySchedule.find(
+            (item) =>
+              String(item.subject || "").trim().toLowerCase() === subjectParam
+          )
+        : null;
+      const first = matched || selectedDaySchedule[0];
 
       setSelectedPeriod(
         String(first.actualPeriod)
@@ -198,6 +247,7 @@ const FacultyAttendance = () => {
   }, [
     selectedDaySchedule,
     selectedPeriod,
+    searchParams,
   ]);
 
   /* =======================================================
@@ -657,6 +707,18 @@ const FacultyAttendance = () => {
             markedBy,
 
             facultyId,
+
+            semester:
+              prefillContext.semester || undefined,
+
+            section:
+              prefillContext.section || undefined,
+
+            department:
+              prefillContext.department || undefined,
+
+            year:
+              prefillContext.year || undefined,
           })
         )
       );

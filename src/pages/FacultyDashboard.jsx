@@ -6,6 +6,7 @@ import {
   FaChalkboardTeacher,
   FaBell,
 } from "react-icons/fa";
+import FacultyAttendanceCalendar from "../components/FacultyAttendanceCalendar";
 import "./FacultyDashboard.css";
 
 const FacultyDashboard = () => {
@@ -184,6 +185,10 @@ const FacultyDashboard = () => {
 
         </div>
 
+      </div>
+
+      <div className="faculty-calendar-section">
+        <FacultyAttendanceCalendar />
       </div>
 
     </div>
