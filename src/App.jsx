@@ -60,6 +60,7 @@ import HodFacultyRequests from "./pages/hod/HodFacultyRequests";
 import HodStudentRequests from "./pages/hod/HodStudentRequests";
 import HodDepartment from "./pages/hod/HodDepartment";
 import HodFees from "./pages/hod/HodFees";
+import HodGeneralAttendance from "./pages/hod/HodGeneralAttendance";
 
 // Principal
 // The principal is a faculty member with the isPrincipal
@@ -667,6 +668,15 @@ function DashboardLayout() {
               element={
                 <HodOnly>
                   <HodFees />
+                </HodOnly>
+              }
+            />
+
+            <Route
+              path="/hod/general-attendance"
+              element={
+                <HodOnly>
+                  <HodGeneralAttendance />
                 </HodOnly>
               }
             />

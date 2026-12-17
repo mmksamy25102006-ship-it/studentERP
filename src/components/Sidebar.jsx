@@ -232,6 +232,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       path: "/hod/fees",
     },
     {
+      title: "General Attendance",
+      icon: <FaCalendarCheck />,
+      path: "/hod/general-attendance",
+    },
+    {
       title: "My Leave",
       icon: <FaHourglassHalf />,
       path: "/faculty/myleave",

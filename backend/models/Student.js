@@ -29,6 +29,17 @@ const studentSchema = new mongoose.Schema(
       enum: ["I", "II", "III", "IV"],
     },
 
+    section: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "",
+      validate: {
+        validator: (v) => v === "" || /^[A-Z0-9]{1,10}$/.test(String(v)),
+        message: "Section must be empty or 1-10 alphanumeric characters.",
+      },
+    },
+
     cgpa: {
       type: Number,
       required: true,
@@ -48,5 +59,7 @@ const studentSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+studentSchema.index({ department: 1, year: 1, section: 1 });
 
 module.exports = mongoose.model("Student", studentSchema);

@@ -13,7 +13,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const getAcademicYearOptions = () => {
   const now = new Date();
-  const y = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1; // academic year starts ~June
+  const y = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
   const fmt = (a) => `${a}-${String((a + 1) % 100).padStart(2, "0")}`;
   return [fmt(y - 1), fmt(y), fmt(y + 1)];
 };
@@ -22,7 +22,7 @@ const parseSelectors = (src = {}) => {
   const department = upper(src.department);
   const academicYear = normalize(src.academicYear);
   const year = upper(src.year);
-  const section = upper(src.section); // "" allowed for unsectioned classes
+  const section = upper(src.section);
   const semester = normalize(src.semester);
   const subject = normalize(src.subject);
   const date = normalize(src.date);
@@ -35,8 +35,7 @@ const validateSelectors = ({ department, academicYear, year, section, semester, 
   if (!department) return "Department is required.";
   if (!academicYear) return "Academic year is required.";
   if (!year || !YEAR_VALUES.includes(year)) return "Year must be one of I, II, III, IV.";
-  // section optional by design (some departments have no sections)
-  if (section && !/^[A-Z0-9-]{1,10}$/i.test(section)) return "Section is invalid.";
+  if (section && !/^[A-Z0-9-]{1,10}$/.test(section)) return "Section is invalid.";
   if (!semester) return "Semester is required.";
   if (!subject) return "Subject is required.";
   if (requireDatePeriod) {
@@ -62,28 +61,110 @@ const duplicateKey = (s) => ({
 });
 
 const buildRosterFilter = (s) => {
-  // Reliable existing data: Student has department + year only.
-  // section/semester/academicYear are NOT stored on Student records in this project,
-  // so roster loading is intentionally based on department + year only.
-  return { department: s.department, year: s.year };
+  const base = { department: s.department, year: s.year };
+  if (s.section) {
+    return { ...base, section: s.section };
+  }
+  return {
+    ...base,
+    $or: [{ section: "" }, { section: { $exists: false } }, { section: null }],
+  };
 };
 
-const findAssignedFaculty = async (s) => {
-  // Best-effort lookup from real FacultySubject assignments.
-  const filter = {
+const actorRoles = (user) => {
+  const isFacultyUser = user.role === "faculty";
+  return {
+    isHod: isFacultyUser && user.isHod === true,
+    isPrincipal: isFacultyUser && user.isPrincipal === true,
+    isAdmin: user.role === "admin",
+  };
+};
+
+const getSubmitterRole = (user) => {
+  const roles = actorRoles(user);
+  if (roles.isHod) return "hod";
+  if (roles.isPrincipal) return "principal";
+  if (roles.isAdmin) return "admin";
+  return "faculty";
+};
+
+const enforceDepartmentScope = (req, selectors) => {
+  const roles = actorRoles(req.user);
+
+  if (!roles.isHod || roles.isPrincipal || roles.isAdmin) {
+    return null;
+  }
+
+  const ownDepartment = upper(req.user.department);
+  if (!ownDepartment) {
+    return {
+      status: 403,
+      message: "Your HOD account has no department assigned.",
+    };
+  }
+
+  if (selectors.department && selectors.department !== ownDepartment) {
+    return {
+      status: 403,
+      message: "You can only access General Attendance for your own department.",
+    };
+  }
+
+  selectors.department = ownDepartment;
+  return null;
+};
+
+const scopedDepartmentForMeta = (req) => {
+  const roles = actorRoles(req.user);
+  if (!roles.isHod || roles.isPrincipal || roles.isAdmin) {
+    return "";
+  }
+  const ownDepartment = upper(req.user.department);
+  if (!ownDepartment) {
+    return "__NO_DEPARTMENT__";
+  }
+  return ownDepartment;
+};
+
+const sessionAssignments = async (s) => {
+  return FacultySubject.find({
     isActive: true,
     subject: eqi(s.subject),
     semester: s.semester,
-    department: { $in: [eqi(s.department), ""] },
-    year: { $in: [s.year, ""] },
-  };
-  // If a section is selected, prefer exact section assignment, else allow unsectioned assignment.
-  if (s.section) {
-    filter.section = { $in: [eqi(s.section), ""] };
-  } else {
-    filter.section = "";
+    department: eqi(s.department),
+    year: s.year,
+  })
+    .select("department year section semester subject facultyId facultyName")
+    .lean();
+};
+
+const validateSectionConfiguration = (s, assignments) => {
+  const configuredSections = [
+    ...new Set(assignments.map((item) => upper(item.section))),
+  ];
+  const hasSectionedClasses = configuredSections.some((section) => section !== "");
+
+  if (!assignments.length) {
+    return null;
   }
-  const assignment = await FacultySubject.findOne(filter).lean();
+
+  if (hasSectionedClasses && !s.section) {
+    return "This class is configured with sections. Select a section instead of an unsectioned submission.";
+  }
+
+  if (s.section && !configuredSections.includes(s.section)) {
+    return "The selected section is not configured for this department, year, semester and subject.";
+  }
+
+  return null;
+};
+
+const findAssignedFaculty = async (s, assignments = null) => {
+  const list = assignments || (await sessionAssignments(s));
+  const exact = list.find((item) => upper(item.section) === s.section);
+  const fallback = list.find((item) => !item.section && !s.section);
+  const assignment = exact || fallback || null;
+
   if (!assignment) return { assignedFacultyId: "", assignedFacultyName: "" };
   return {
     assignedFacultyId: normalize(assignment.facultyId),
@@ -117,18 +198,48 @@ const shapeSubmission = (doc) => {
 
 const getMeta = async (req, res) => {
   try {
+    const scopedDepartment = scopedDepartmentForMeta(req);
+    if (scopedDepartment === "__NO_DEPARTMENT__") {
+      return res.status(403).json({
+        success: false,
+        message: "Your HOD account has no department assigned.",
+      });
+    }
+
+    const studentFilter = scopedDepartment ? { department: eqi(scopedDepartment) } : {};
+    const assignmentFilter = scopedDepartment
+      ? { isActive: true, department: eqi(scopedDepartment) }
+      : { isActive: true };
+
     const [students, assignments] = await Promise.all([
-      Student.find({}, "department year").lean(),
-      FacultySubject.find({ isActive: true }, "department year section semester subject facultyId facultyName").lean(),
+      Student.find(studentFilter, "department year section").lean(),
+      FacultySubject.find(
+        assignmentFilter,
+        "department year section semester subject facultyId facultyName"
+      ).lean(),
     ]);
 
-    const departments = [...new Set(students.map((s) => upper(s.department)).filter(Boolean))].sort();
-    const years = [...new Set(students.map((s) => upper(s.year)).filter((y) => YEAR_VALUES.includes(y)))].sort((a, b) => YEAR_VALUES.indexOf(a) - YEAR_VALUES.indexOf(b));
+    const departments = scopedDepartment
+      ? [upper(scopedDepartment)]
+      : [...new Set(students.map((s) => upper(s.department)).filter(Boolean))].sort();
 
-    // Sections/semesters/subjects come from actual FacultySubject assignments (real data).
-    const sections = [...new Set(assignments.map((a) => upper(a.section)).filter(Boolean))].sort();
+    const years = [
+      ...new Set([
+        ...students.map((s) => upper(s.year)).filter((y) => YEAR_VALUES.includes(y)),
+        ...assignments.map((a) => upper(a.year)).filter((y) => YEAR_VALUES.includes(y)),
+      ]),
+    ].sort((a, b) => YEAR_VALUES.indexOf(a) - YEAR_VALUES.indexOf(b));
+
+    const sections = [
+      ...new Set([
+        ...assignments.map((a) => upper(a.section)).filter(Boolean),
+        ...students.map((s) => upper(s.section)).filter(Boolean),
+      ]),
+    ].sort();
+
     const semesters = [...new Set(assignments.map((a) => normalize(a.semester)).filter(Boolean))].sort();
     const subjects = [...new Set(assignments.map((a) => normalize(a.subject)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
     const subjectsByContext = assignments.map((a) => ({
       department: upper(a.department),
       year: upper(a.year),
@@ -144,7 +255,7 @@ const getMeta = async (req, res) => {
       meta: {
         departments,
         years: years.length ? years : YEAR_VALUES,
-        sections, // may be empty; section is optional
+        sections,
         semesters,
         subjects,
         subjectsByContext,
@@ -153,7 +264,7 @@ const getMeta = async (req, res) => {
       },
       notes: {
         sectionOptional: true,
-        rosterSource: "Students matched by department + year (section/semester/academicYear are not stored on Student records).",
+        rosterSource: "Students matched by department, year and section (legacy students without a section are unsectioned only).",
         subjectSource: "FacultySubject assignments (real configured data).",
       },
     });
@@ -166,15 +277,26 @@ const getMeta = async (req, res) => {
 const getRoster = async (req, res) => {
   try {
     const selectors = parseSelectors(req.query);
+    const scopeError = enforceDepartmentScope(req, selectors);
+    if (scopeError) {
+      return res.status(scopeError.status).json({ success: false, message: scopeError.message });
+    }
+
     const err = validateSelectors(selectors, { requireDatePeriod: false });
     if (err) return res.status(400).json({ success: false, message: err });
 
+    const assignments = await sessionAssignments(selectors);
+    const sectionError = validateSectionConfiguration(selectors, assignments);
+    if (sectionError) {
+      return res.status(400).json({ success: false, message: sectionError });
+    }
+
     const students = await Student.find(buildRosterFilter(selectors))
-      .select("studentId name department year")
+      .select("studentId name department year section")
       .sort({ studentId: 1 })
       .lean();
 
-    const assigned = await findAssignedFaculty(selectors);
+    const assigned = await findAssignedFaculty(selectors, assignments);
 
     return res.status(200).json({
       success: true,
@@ -184,6 +306,7 @@ const getRoster = async (req, res) => {
         name: s.name,
         department: s.department,
         year: s.year,
+        section: s.section || "",
       })),
       assignedFaculty: assigned,
       context: {
@@ -195,7 +318,7 @@ const getRoster = async (req, res) => {
         subject: selectors.subject,
       },
       notes: {
-        rosterSource: "Students matched by department + year (section/semester/academicYear are not stored on Student records).",
+        rosterSource: "Students matched by department, year and section.",
       },
     });
   } catch (error) {
@@ -207,6 +330,11 @@ const getRoster = async (req, res) => {
 const checkDuplicate = async (req, res) => {
   try {
     const selectors = parseSelectors(req.query);
+    const scopeError = enforceDepartmentScope(req, selectors);
+    if (scopeError) {
+      return res.status(scopeError.status).json({ success: false, message: scopeError.message });
+    }
+
     const err = validateSelectors(selectors, { requireDatePeriod: true });
     if (err) return res.status(400).json({ success: false, message: err });
 
@@ -234,6 +362,11 @@ const checkDuplicate = async (req, res) => {
 const createGeneralAttendance = async (req, res) => {
   try {
     const selectors = parseSelectors(req.body);
+    const scopeError = enforceDepartmentScope(req, selectors);
+    if (scopeError) {
+      return res.status(scopeError.status).json({ success: false, message: scopeError.message });
+    }
+
     const err = validateSelectors(selectors, { requireDatePeriod: true });
     if (err) return res.status(400).json({ success: false, message: err });
 
@@ -245,15 +378,24 @@ const createGeneralAttendance = async (req, res) => {
       });
     }
 
+    const assignments = await sessionAssignments(selectors);
+    const sectionError = validateSectionConfiguration(selectors, assignments);
+    if (sectionError) {
+      return res.status(400).json({ success: false, message: sectionError });
+    }
+
     const rawEntries = Array.isArray(req.body.entries) ? req.body.entries : [];
     if (rawEntries.length === 0) {
       return res.status(400).json({ success: false, message: "Student attendance entries are required." });
     }
 
-    // Load authoritative roster for the selected class; never trust client roster membership.
-    const roster = await Student.find(buildRosterFilter(selectors)).select("studentId name").lean();
+    const roster = await Student.find(buildRosterFilter(selectors)).select("studentId name section").lean();
     if (roster.length === 0) {
-      return res.status(400).json({ success: false, message: "No students found for the selected department and year." });
+      const sectionLabel = selectors.section ? ` Section ${selectors.section}` : " with no section";
+      return res.status(400).json({
+        success: false,
+        message: `No students found for ${selectors.department} Year ${selectors.year}${sectionLabel}.`,
+      });
     }
 
     const rosterMap = new Map(roster.map((s) => [upper(s.studentId), s]));
@@ -268,7 +410,10 @@ const createGeneralAttendance = async (req, res) => {
         return res.status(400).json({ success: false, message: `Invalid status for ${studentId}. Use Present or Absent.` });
       }
       if (!rosterMap.has(studentId)) {
-        return res.status(400).json({ success: false, message: `Student ${studentId} does not belong to the selected class.` });
+        return res.status(400).json({
+          success: false,
+          message: `Student ${studentId} does not belong to the selected department, year and section.`,
+        });
       }
       if (seen.has(studentId)) {
         return res.status(400).json({ success: false, message: `Duplicate entry for student ${studentId}.` });
@@ -283,7 +428,6 @@ const createGeneralAttendance = async (req, res) => {
       });
     }
 
-    // Ensure every roster student is marked.
     if (entries.length !== roster.length) {
       const missing = roster
         .map((s) => upper(s.studentId))
@@ -298,16 +442,16 @@ const createGeneralAttendance = async (req, res) => {
     const presentCount = entries.filter((e) => e.status === "Present").length;
     const absentCount = entries.length - presentCount;
 
-    // Authenticated submitting faculty identity comes from JWT/DB user only.
     const user = req.user;
     const submittedBy = {
       userId: user._id,
       facultyId: normalize(user.facultyId),
       name: normalize(user.name),
       email: normalize(user.email),
+      role: getSubmitterRole(user),
     };
 
-    const assigned = await findAssignedFaculty(selectors);
+    const assigned = await findAssignedFaculty(selectors, assignments);
 
     const doc = await GeneralAttendance.create({
       ...duplicateKey(selectors),
@@ -353,15 +497,12 @@ const getMyHistory = async (req, res) => {
 
 const getAuthorizedHistory = async (req, res) => {
   try {
-    const isPrincipal = req.user.role === "faculty" && req.user.isPrincipal === true;
-    const isHod = req.user.role === "faculty" && req.user.isHod === true;
-    const isAdmin = req.user.role === "admin";
-
+    const roles = actorRoles(req.user);
     const filter = {};
-    if (isPrincipal || isAdmin) {
-      // institution-wide
+
+    if (roles.isPrincipal || roles.isAdmin) {
       if (req.query.department) filter.department = upper(req.query.department);
-    } else if (isHod) {
+    } else if (roles.isHod) {
       const dept = upper(req.user.department);
       if (!dept) {
         return res.status(400).json({ success: false, message: "Your HOD account has no department assigned." });
@@ -373,6 +514,9 @@ const getAuthorizedHistory = async (req, res) => {
 
     if (req.query.academicYear) filter.academicYear = normalize(req.query.academicYear);
     if (req.query.year) filter.year = upper(req.query.year);
+    if (req.query.section !== undefined && String(req.query.section).trim() !== "") {
+      filter.section = upper(req.query.section);
+    }
     if (req.query.semester) filter.semester = normalize(req.query.semester);
     if (req.query.date) filter.date = normalize(req.query.date);
     if (req.query.subject) filter.subject = normalize(req.query.subject);
@@ -383,7 +527,11 @@ const getAuthorizedHistory = async (req, res) => {
       .limit(500)
       .lean();
 
-    return res.status(200).json({ success: true, submissions: list, scope: isPrincipal || isAdmin ? "institution" : "department" });
+    return res.status(200).json({
+      success: true,
+      submissions: list,
+      scope: roles.isPrincipal || roles.isAdmin ? "institution" : "department",
+    });
   } catch (error) {
     console.error("General Attendance Authorized History Error:", error);
     return res.status(500).json({ success: false, message: "Unable to load attendance history." });
@@ -395,13 +543,11 @@ const getSubmissionById = async (req, res) => {
     const doc = await GeneralAttendance.findById(req.params.id).lean();
     if (!doc) return res.status(404).json({ success: false, message: "Attendance submission not found." });
 
+    const roles = actorRoles(req.user);
     const isOwner = String(doc.submittedBy?.userId) === String(req.user._id);
-    const isAdmin = req.user.role === "admin";
-    const isPrincipal = req.user.role === "faculty" && req.user.isPrincipal === true;
-    const isHod = req.user.role === "faculty" && req.user.isHod === true;
-    const sameDept = isHod && upper(req.user.department) && upper(req.user.department) === upper(doc.department);
+    const sameDept = roles.isHod && upper(req.user.department) && upper(req.user.department) === upper(doc.department);
 
-    if (!(isOwner || isAdmin || isPrincipal || sameDept)) {
+    if (!(isOwner || roles.isAdmin || roles.isPrincipal || sameDept)) {
       return res.status(403).json({ success: false, message: "You are not authorized to view this submission." });
     }
 

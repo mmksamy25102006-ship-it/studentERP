@@ -35,6 +35,11 @@ const generalAttendanceSchema = new mongoose.Schema(
       facultyId: { type: String, trim: true, default: "" },
       name: { type: String, trim: true, default: "" },
       email: { type: String, trim: true, default: "" },
+      role: {
+        type: String,
+        enum: ["faculty", "hod", "admin", "principal"],
+        default: "faculty",
+      },
     },
 
     // Regular/assigned faculty for this class-subject when known (optional).

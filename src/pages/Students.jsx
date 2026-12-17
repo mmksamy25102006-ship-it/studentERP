@@ -17,6 +17,7 @@ const initialFormData = {
   name: "",
   department: "CSE",
   year: "I",
+  section: "",
   cgpa: "",
   phone: "",
 };
@@ -132,6 +133,7 @@ const Students = () => {
       name: student.name || "",
       department: student.department || "CSE",
       year: student.year || "I",
+      section: student.section || "",
       cgpa: student.cgpa ?? "",
       phone: student.phone || "",
     });
@@ -177,6 +179,8 @@ const Students = () => {
           .replace(/\s*Year\s*/i, "")
           .trim()
           .toUpperCase(),
+
+        section: formData.section.trim().toUpperCase(),
 
         cgpa: Number(formData.cgpa),
 
@@ -428,6 +432,7 @@ const Students = () => {
               <th>Name</th>
               <th>Department</th>
               <th>Year</th>
+              <th>Section</th>
               <th>CGPA</th>
               <th>Phone</th>
               <th>Actions</th>
@@ -441,7 +446,7 @@ const Students = () => {
             {loading ? (
               <tr>
                 <td
-                  colSpan="7"
+                  colSpan="8"
                   className="no-data"
                 >
                   Loading students...
@@ -453,7 +458,7 @@ const Students = () => {
 
               <tr>
                 <td
-                  colSpan="7"
+                  colSpan="8"
                   className="no-data"
                 >
                   {search
@@ -488,6 +493,10 @@ const Students = () => {
 
                   <td>
                     {student.year}
+                  </td>
+
+                  <td>
+                    {student.section || "—"}
                   </td>
 
                   <td>
@@ -707,6 +716,27 @@ const Students = () => {
                       IV Year
                     </option>
                   </select>
+
+                </div>
+
+                {/* SECTION */}
+
+                <div className="form-group">
+
+                  <label htmlFor="section">
+                    Section (optional)
+                  </label>
+
+                  <input
+                    id="section"
+                    type="text"
+                    name="section"
+                    placeholder="Example: A"
+                    value={formData.section}
+                    onChange={handleInputChange}
+                    maxLength="10"
+                    disabled={submitting}
+                  />
 
                 </div>
 

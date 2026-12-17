@@ -78,6 +78,7 @@ router.post(
       name,
       department,
       year,
+      section,
       cgpa,
       phone,
     } = req.body;
@@ -86,6 +87,7 @@ router.post(
     studentId = studentId?.trim().toUpperCase();
     name = name?.trim();
     department = department?.trim().toUpperCase();
+    section = section?.trim().toUpperCase() || "";
 
     // Phone is optional
     phone = phone?.trim() || "";
@@ -108,6 +110,12 @@ router.post(
     if (!["I", "II", "III", "IV"].includes(year)) {
       return res.status(400).json({
         message: "Invalid year. Use I, II, III or IV.",
+      });
+    }
+
+    if (section && !/^[A-Z0-9]{1,10}$/.test(section)) {
+      return res.status(400).json({
+        message: "Invalid section. Use blank or 1-10 letters/numbers.",
       });
     }
 
@@ -139,6 +147,7 @@ router.post(
       name,
       department,
       year,
+      section,
       cgpa,
       phone,
     });
@@ -178,16 +187,25 @@ router.put(
       name,
       department,
       year,
+      section,
       cgpa,
       phone,
     } = req.body;
 
     year = year?.replace(/\s*Year\s*/i, "").trim().toUpperCase();
+    section = section?.trim().toUpperCase() || "";
+
+    if (section && !/^[A-Z0-9]{1,10}$/.test(section)) {
+      return res.status(400).json({
+        message: "Invalid section. Use blank or 1-10 letters/numbers.",
+      });
+    }
 
     student.studentId = studentId?.trim().toUpperCase();
     student.name = name?.trim();
     student.department = department?.trim().toUpperCase();
     student.year = year;
+    student.section = section;
     student.cgpa = Number(cgpa);
 
     // Phone is optional
