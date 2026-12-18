@@ -10,6 +10,7 @@ const {
   verifyToken,
   isFaculty,
   isFacultyOrAdmin,
+  isHod,
   ownsStudent,
 } = require("../middleware/authMiddleware");
 
@@ -63,6 +64,178 @@ router.get(
     });
   }
 });
+
+router.get(
+  "/department/mine",
+  verifyToken,
+  isHod,
+  async (req, res) => {
+    try {
+      const department = String(req.user?.department || "").trim();
+
+      if (!department) {
+        return res.status(400).json({
+          success: false,
+          message: "Your account has no department set. Contact the admin.",
+        });
+      }
+
+      const escapeRegex = (value) =>
+        String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      const year = String(req.query.year || "").trim().toUpperCase();
+      const section = String(req.query.section || "").trim().toUpperCase();
+      const semester = String(req.query.semester || "").trim();
+      const subjectFilter = String(req.query.subject || "").trim();
+      const search = String(req.query.q || "").trim();
+
+      const VALID_YEARS = ["I", "II", "III", "IV"];
+      if (year && !VALID_YEARS.includes(year)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid year filter.",
+        });
+      }
+
+      if (section && !/^[A-Z0-9]{1,10}$/.test(section)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid section filter.",
+        });
+      }
+
+      if (semester && !VALID_SEMESTERS.includes(semester)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid semester filter.",
+        });
+      }
+
+      const studentFilter = {
+        department: {
+          $regex: new RegExp(`^${escapeRegex(department)}$`, "i"),
+        },
+      };
+
+      if (year) studentFilter.year = year;
+      if (section) studentFilter.section = section;
+
+      if (search) {
+        const searchRegex = new RegExp(escapeRegex(search), "i");
+        studentFilter.$or = [{ name: searchRegex }, { studentId: searchRegex }];
+      }
+
+      const students = await Student.find(studentFilter)
+        .select("studentId name department year section")
+        .sort({ year: 1, section: 1, studentId: 1 })
+        .lean();
+
+      if (!students.length) {
+        return res.status(200).json({
+          success: true,
+          department,
+          students: [],
+          marks: [],
+        });
+      }
+
+      const rollNos = students.map((s) => s.studentId).filter(Boolean);
+
+      const markFilter = { rollNo: { $in: rollNos } };
+      if (semester) markFilter.semester = semester;
+
+      const marks = await Mark.find(markFilter)
+        .sort({ rollNo: 1, semester: 1 })
+        .lean();
+
+      const assignmentFilter = {
+        isActive: true,
+        department: {
+          $regex: new RegExp(`^${escapeRegex(department)}$`, "i"),
+        },
+      };
+      if (semester) assignmentFilter.semester = semester;
+
+      const assignments = await FacultySubject.find(assignmentFilter)
+        .select("facultyId facultyName subject semester department year section")
+        .lean();
+
+      const makeKey = (sem, subj, yr = "", sec = "") =>
+        `${normalizeSubject(sem)}||${normalizeSubject(subj)}||${normalizeSubject(yr)}||${normalizeSubject(sec)}`;
+
+      const assignmentLookup = new Map();
+      for (const a of assignments) {
+        const fullKey = makeKey(a.semester, a.subject, a.year, a.section);
+        const looseKey = makeKey(a.semester, a.subject, "", "");
+        if (a.facultyName || a.facultyId) {
+          if (!assignmentLookup.has(fullKey)) assignmentLookup.set(fullKey, a);
+          if (!assignmentLookup.has(looseKey)) assignmentLookup.set(looseKey, a);
+        }
+      }
+
+      const studentMap = new Map(
+        students.map((s) => [String(s.studentId).trim().toUpperCase(), s])
+      );
+
+      const normalizedSubjectFilter = normalizeSubject(subjectFilter);
+
+      const enrichedMarks = marks.map((mark) => {
+        const student =
+          studentMap.get(String(mark.rollNo || "").trim().toUpperCase()) || null;
+
+        const subjects = (Array.isArray(mark.subjects) ? mark.subjects : [])
+          .filter((sub) => {
+            if (!normalizedSubjectFilter) return true;
+            return normalizeSubject(sub.subject) === normalizedSubjectFilter;
+          })
+          .map((sub) => {
+            const fullKey = makeKey(
+              mark.semester,
+              sub.subject,
+              student?.year || "",
+              student?.section || ""
+            );
+            const looseKey = makeKey(mark.semester, sub.subject, "", "");
+            const assignment =
+              assignmentLookup.get(fullKey) || assignmentLookup.get(looseKey) || null;
+
+            return {
+              ...sub,
+              facultyId: sub.facultyId || assignment?.facultyId || "",
+              facultyName: assignment?.facultyName || "",
+            };
+          });
+
+        return {
+          ...mark,
+          student: student
+            ? {
+                studentId: student.studentId,
+                name: student.name,
+                department: student.department,
+                year: student.year,
+                section: student.section || "",
+              }
+            : null,
+          subjects,
+        };
+      }).filter((mark) => !normalizedSubjectFilter || mark.subjects.length > 0);
+
+      return res.status(200).json({
+        success: true,
+        department,
+        students,
+        marks: enrichedMarks,
+      });
+    } catch (error) {
+      console.error("GET DEPARTMENT MARKS ERROR:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch department marks",
+      });
+    }
+  }
+);
 
 // ======================================================
 // GET CURRENT / ONE STUDENT MARKS
