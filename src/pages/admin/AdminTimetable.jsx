@@ -52,8 +52,12 @@ const AdminTimetable = () => {
       ]);
       setConfig(cfgRes.data.config || null);
       setConfigForm(cfgRes.data.config || null);
+      const classList = clsRes.data.classes || [];
       setEntries(entRes.data.entries || []);
-      setClasses(clsRes.data.classes || []);
+      setClasses(classList);
+      if (classList.length && !filters.classLabel) {
+        setFilters((prev) => ({ ...prev, classLabel: classList[0] }));
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load timetable.");
     }
@@ -200,7 +204,6 @@ const AdminTimetable = () => {
                 value={filters.classLabel}
                 onChange={(e) => setFilters({ ...filters, classLabel: e.target.value })}
               >
-                <option value="">All Classes</option>
                 {classes.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}

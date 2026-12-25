@@ -247,8 +247,25 @@ const createEntry = async (req, res) => {
     payload.classYear = normalize(payload.classYear);
     payload.section = normalize(payload.section);
 
-    const entry = await TimetableEntry.create(payload);
-    return res.status(201).json({ success: true, message: "Timetable entry created", entry });
+    const key = {
+      academicYear: payload.academicYear,
+      semesterType: payload.semesterType,
+      classLabel: payload.classLabel,
+      dayOrder: Number(payload.dayOrder),
+      period: Number(payload.period),
+    };
+    const { _id, createdAt, updatedAt, ...data } = payload;
+    const existing = await TimetableEntry.findOne(key).lean();
+    const entry = await TimetableEntry.findOneAndUpdate(
+      key,
+      { $set: data, $setOnInsert: { isActive: true } },
+      { upsert: true, new: true, runValidators: true }
+    );
+    return res.status(existing ? 200 : 201).json({
+      success: true,
+      message: existing ? "Timetable entry updated" : "Timetable entry created",
+      entry,
+    });
   } catch (error) {
     console.error("CREATE TIMETABLE ENTRY ERROR:", error);
     if (error.code === 11000) {
