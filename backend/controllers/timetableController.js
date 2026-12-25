@@ -212,21 +212,58 @@ const getFacultyMe = async (req, res) => {
 const createEntry = async (req, res) => {
   try {
     const payload = { ...req.body };
-    payload.department = normalizeDept(payload.department);
-    payload.program = normalize(payload.program);
-    payload.classYear = normalize(payload.classYear);
-    payload.section = normalize(payload.section);
     payload.classLabel = normalize(payload.classLabel);
     payload.subjectRaw = payload.subjectRaw || payload.subjectName || "";
     payload.subjectName = payload.subjectName || payload.subjectRaw || "";
     payload.facultyInitials = (payload.facultyInitials || []).map(normalize).filter(Boolean);
     payload.academicYear = payload.academicYear || "2026-2027";
     payload.semesterType = payload.semesterType || "ODD";
+
+    const needsClassMeta =
+      !payload.department || !payload.program || !payload.classYear;
+
+    if (needsClassMeta && payload.classLabel) {
+      const reference = await TimetableEntry.findOne({
+        classLabel: payload.classLabel,
+        isActive: true,
+      }).lean();
+
+      if (reference) {
+        payload.department = payload.department || reference.department;
+        payload.program = payload.program || reference.program;
+        payload.classYear = payload.classYear || reference.classYear;
+        payload.section = payload.section || reference.section || "";
+      } else {
+        const tokens = payload.classLabel.split(/\s+/).filter(Boolean);
+        payload.classYear = payload.classYear || tokens[0] || "";
+        payload.program = payload.program || tokens[1] || "";
+        payload.section = payload.section || tokens.slice(2).join(" ");
+        payload.department = payload.department || "CS";
+      }
+    }
+
+    payload.department = normalizeDept(payload.department);
+    payload.program = normalize(payload.program);
+    payload.classYear = normalize(payload.classYear);
+    payload.section = normalize(payload.section);
+
     const entry = await TimetableEntry.create(payload);
     return res.status(201).json({ success: true, message: "Timetable entry created", entry });
   } catch (error) {
     console.error("CREATE TIMETABLE ENTRY ERROR:", error);
-    return res.status(409).json({ success: false, message: "Failed to create timetable entry", error: error.message });
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An entry already exists for this class, day order and period. Edit the existing cell instead.",
+      });
+    }
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid timetable entry: " + error.message,
+      });
+    }
+    return res.status(500).json({ success: false, message: "Failed to create timetable entry", error: error.message });
   }
 };
 
