@@ -66,7 +66,13 @@ const getActiveConfig = async (academicYear = "2026-2027", semesterType = "ODD")
 
 const resolveStudentClass = async (user) => {
   if (!isStudent(user) || !user.studentId) return null;
-  return Student.findOne({ studentId: user.studentId }).lean();
+  const student = await Student.findOne({ studentId: user.studentId }).lean();
+  if (!student) return null;
+  if (student.classLabel) return student;
+  const program = student.program || "BSC";
+  const section = student.section || "";
+  const classLabel = [student.year, program, section].filter(Boolean).join(" ");
+  return { ...student, program, section, classLabel };
 };
 
 const getFacultyInitialsSet = async (user) => {

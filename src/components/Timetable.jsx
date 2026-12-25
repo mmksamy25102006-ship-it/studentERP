@@ -11,6 +11,7 @@ const Timetable = () => {
   const [entries, setEntries] = useState([]);
   const [resolution, setResolution] = useState(null);
   const [warning, setWarning] = useState("");
+  const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,12 +23,26 @@ const Timetable = () => {
       API.get("/timetable/entries", { params: { date: today } }).catch((err) => ({
         data: { entries: [], warning: err.response?.data?.message || "Unable to load timetable." },
       })),
-    ]).then(([cfgRes, entRes]) => {
+    ]).then(async ([cfgRes, entRes]) => {
       if (!active) return;
       setConfig(cfgRes.data.config || null);
-      setEntries(entRes.data.entries || []);
-      setResolution(entRes.data.resolution || null);
-      setWarning(entRes.data.warning || "");
+      const dayEntries = entRes.data.entries || [];
+      const dayResolution = entRes.data.resolution || null;
+      const dayWarning = entRes.data.warning || "";
+      if (!dayEntries.length && !dayWarning && dayResolution?.state !== "HOLIDAY") {
+        try {
+          const allRes = await API.get("/timetable/entries");
+          if (!active) return;
+          setEntries(allRes.data.entries || []);
+          setNote("No day order assigned for today — showing all day orders.");
+        } catch {
+          setEntries([]);
+        }
+      } else {
+        setEntries(dayEntries);
+      }
+      setResolution(dayResolution);
+      setWarning(dayWarning);
       setLoading(false);
     });
 
@@ -44,6 +59,7 @@ const Timetable = () => {
       </div>
 
       {warning && <div className="tt-alert">{warning}</div>}
+      {note && <div className="tt-alert">{note}</div>}
 
       {loading ? (
         <p style={{ padding: "16px" }}>Loading timetable…</p>
@@ -51,8 +67,9 @@ const Timetable = () => {
         <TimetableGrid
           entries={entries}
           config={config}
+          title={note ? "All Day Orders" : undefined}
           showFaculty
-          emptyMessage={resolution?.state === "HOLIDAY" ? "Holiday — no classes." : "No classes assigned for today."}
+          emptyMessage={resolution?.state === "HOLIDAY" ? "Holiday — no classes." : "No timetable entries found."}
         />
       )}
     </div>

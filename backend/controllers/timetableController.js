@@ -119,12 +119,19 @@ const getEntries = async (req, res) => {
           });
         }
         query.classLabel = normalize(student.classLabel);
-        const dateStr = date || new Date().toISOString().slice(0, 10);
-        const resolved = await helpers.resolveDayOrderForDate(dateStr, normalizeDept(student.department));
-        const entries = resolved.dayOrder
-          ? await TimetableEntry.find({ ...query, dayOrder: resolved.dayOrder }).sort({ period: 1 }).lean()
-          : [];
-        return res.status(200).json({ success: true, entries, dayOrder: resolved.dayOrder, resolution: resolved, classLabel: student.classLabel });
+        let resolved = null;
+        if (date) {
+          resolved = await helpers.resolveDayOrderForDate(date, normalizeDept(student.department));
+          if (resolved.state === "HOLIDAY") {
+            return res.status(200).json({ success: true, entries: [], dayOrder: null, resolution: resolved, classLabel: student.classLabel });
+          }
+          if (!resolved.dayOrder) {
+            return res.status(200).json({ success: true, entries: [], dayOrder: null, resolution: resolved, classLabel: student.classLabel });
+          }
+          query.dayOrder = resolved.dayOrder;
+        }
+        const entries = await TimetableEntry.find(query).sort({ dayOrder: 1, period: 1 }).lean();
+        return res.status(200).json({ success: true, entries, dayOrder: resolved?.dayOrder || null, resolution: resolved, classLabel: student.classLabel });
       }
 
       if (helpers.isFaculty(user)) {

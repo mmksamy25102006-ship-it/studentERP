@@ -13,6 +13,7 @@ const TimetablePage = () => {
   const [viewMode, setViewMode] = useState("date");
   const [data, setData] = useState({ entries: [], resolution: null, warning: "", classLabel: "" });
   const [allEntries, setAllEntries] = useState([]);
+  const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -24,12 +25,28 @@ const TimetablePage = () => {
     let active = true;
     setLoading(true);
     setError("");
+    setNote("");
     API.get("/timetable/entries", { params: viewMode === "date" ? { date } : {} })
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         if (!active) return;
         if (viewMode === "date") {
+          let entries = data.entries || [];
+          let nextNote = "";
+          if (!entries.length && !data.warning && data.resolution?.state !== "HOLIDAY") {
+            try {
+              const allRes = await API.get("/timetable/entries");
+              if (!active) return;
+              entries = allRes.data.entries || [];
+              if (entries.length) {
+                nextNote = "No day order assigned for this date — showing all day orders.";
+              }
+            } catch {
+              entries = [];
+            }
+          }
+          setNote(nextNote);
           setData({
-            entries: data.entries || [],
+            entries,
             resolution: data.resolution || null,
             warning: data.warning || "",
             classLabel: data.classLabel || "",
@@ -84,6 +101,7 @@ const TimetablePage = () => {
 
       {error && <div className="tt-alert tt-alert-error">{error}</div>}
       {data.warning && <div className="tt-alert">{data.warning}</div>}
+      {note && <div className="tt-alert">{note}</div>}
 
       {loading ? (
         <div className="timetable-card">Loading timetable…</div>
@@ -91,7 +109,7 @@ const TimetablePage = () => {
         <TimetableGrid
           entries={data.entries}
           config={config}
-          title="Daily Schedule"
+          title={note ? "All Day Orders" : "Daily Schedule"}
           subtitle={data.resolution?.state === "HOLIDAY" ? "Holiday" : ""}
           emptyMessage={
             data.resolution?.state === "HOLIDAY"
