@@ -237,6 +237,40 @@ const isHodOrPrincipal = (req, res, next) => {
   next();
 };
 
+const canManageDayOrder = (req, res, next) => {
+  const allowed =
+    req.user.role === "admin" ||
+    (req.user.role === "faculty" &&
+      (req.user.isHod === true || req.user.isPrincipal === true));
+  if (!allowed) {
+    return res.status(403).json({
+      success: false,
+      message: "Only Admin, Principal, or HOD can manage day orders.",
+    });
+  }
+  next();
+};
+
+const canManageTimetable = (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Only Admin can manage official timetable entries.",
+    });
+  }
+  next();
+};
+
+const canManageFacultyMapping = (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Only Admin can manage faculty mappings.",
+    });
+  }
+  next();
+};
+
 module.exports = {
   verifyToken,
   isAdmin,
@@ -248,4 +282,7 @@ module.exports = {
   ownsStudent,
   ownsFaculty,
   normaliseId,
+  canManageDayOrder,
+  canManageTimetable,
+  canManageFacultyMapping,
 };

@@ -30,6 +30,8 @@ const libraryRoutes = require("./routes/libraryRoutes");
 const requestRoutes = require("./routes/requestRoutes");
 const facultyRequestRoutes = require("./routes/facultyRequestRoutes");
 const generalAttendanceRoutes = require("./routes/generalAttendanceRoutes");
+const timetableRoutes = require("./routes/timetableRoutes");
+const dayOrderRoutes = require("./routes/dayOrderRoutes");
 // Initialize Express
 const app = express();
 
@@ -118,6 +120,10 @@ app.use(
 
 // General Attendance (separate from period-wise attendance)
 app.use("/api/general-attendance", generalAttendanceRoutes);
+
+// Timetable & Day Order API
+app.use("/api/timetable", timetableRoutes);
+app.use("/api/day-order", dayOrderRoutes);
 
 // =========================
 // 404 Route

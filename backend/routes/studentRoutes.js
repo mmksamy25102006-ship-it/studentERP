@@ -79,6 +79,10 @@ router.post(
       department,
       year,
       section,
+      program,
+      semester,
+      academicYear,
+      classLabel,
       cgpa,
       phone,
     } = req.body;
@@ -88,6 +92,10 @@ router.post(
     name = name?.trim();
     department = department?.trim().toUpperCase();
     section = section?.trim().toUpperCase() || "";
+    program = program?.trim().toUpperCase() || "";
+    semester = semester?.toString().trim() || "";
+    academicYear = academicYear?.trim() || "";
+    classLabel = classLabel?.trim().toUpperCase() || "";
 
     // Phone is optional
     phone = phone?.trim() || "";
@@ -148,6 +156,10 @@ router.post(
       department,
       year,
       section,
+      program,
+      semester,
+      academicYear,
+      classLabel,
       cgpa,
       phone,
     });
@@ -188,12 +200,20 @@ router.put(
       department,
       year,
       section,
+      program,
+      semester,
+      academicYear,
+      classLabel,
       cgpa,
       phone,
     } = req.body;
 
     year = year?.replace(/\s*Year\s*/i, "").trim().toUpperCase();
     section = section?.trim().toUpperCase() || "";
+    program = program?.trim().toUpperCase() || "";
+    semester = semester?.toString().trim() || "";
+    academicYear = academicYear?.trim() || "";
+    classLabel = classLabel?.trim().toUpperCase() || "";
 
     if (section && !/^[A-Z0-9]{1,10}$/.test(section)) {
       return res.status(400).json({
@@ -206,6 +226,10 @@ router.put(
     student.department = department?.trim().toUpperCase();
     student.year = year;
     student.section = section;
+    student.program = program;
+    student.semester = semester;
+    student.academicYear = academicYear;
+    student.classLabel = classLabel;
     student.cgpa = Number(cgpa);
 
     // Phone is optional

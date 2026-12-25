@@ -40,6 +40,32 @@ const studentSchema = new mongoose.Schema(
       },
     },
 
+    program: {
+      type: String,
+      default: "",
+      trim: true,
+      uppercase: true,
+    },
+
+    semester: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    academicYear: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    classLabel: {
+      type: String,
+      default: "",
+      trim: true,
+      uppercase: true,
+    },
+
     cgpa: {
       type: Number,
       required: true,
