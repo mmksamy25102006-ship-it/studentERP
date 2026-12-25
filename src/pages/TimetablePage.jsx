@@ -1,134 +1,113 @@
-import {
-  FaCalendarAlt,
-  FaClock,
-} from "react-icons/fa";
+// src/pages/TimetablePage.jsx
+import { useEffect, useState } from "react";
+import { FaCalendarAlt } from "react-icons/fa";
+import API from "../api";
+import DayOrderBadge from "../components/timetable/DayOrderBadge";
+import TimetableGrid from "../components/timetable/TimetableGrid";
 import "./TimetablePage.css";
+import "../components/timetable/timetable-shared.css";
 
 const TimetablePage = () => {
-  const timetable = [
-    {
-      day: "Monday",
-      periods: [
-        "DBMS",
-        "Operating System",
-        "Break",
-        "Computer Networks",
-        "Java",
-        "Lab",
-      ],
-    },
-    {
-      day: "Tuesday",
-      periods: [
-        "Java",
-        "DBMS",
-        "Break",
-        "Software Engineering",
-        "Maths",
-        "Lab",
-      ],
-    },
-    {
-      day: "Wednesday",
-      periods: [
-        "Computer Networks",
-        "Java",
-        "Break",
-        "DBMS",
-        "Operating System",
-        "Seminar",
-      ],
-    },
-    {
-      day: "Thursday",
-      periods: [
-        "Maths",
-        "DBMS",
-        "Break",
-        "Java",
-        "Software Engineering",
-        "Library",
-      ],
-    },
-    {
-      day: "Friday",
-      periods: [
-        "Operating System",
-        "Computer Networks",
-        "Break",
-        "Java Lab",
-        "Project",
-        "Sports",
-      ],
-    },
-  ];
+  const [config, setConfig] = useState(null);
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [viewMode, setViewMode] = useState("date");
+  const [data, setData] = useState({ entries: [], resolution: null, warning: "", classLabel: "" });
+  const [allEntries, setAllEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const timeSlots = [
-    "9:00 – 10:00",
-    "10:00 – 11:00",
-    "11:00 – 11:15",
-    "11:15 – 12:15",
-    "12:15 – 1:15",
-    "2:00 – 4:00",
-  ];
+  useEffect(() => {
+    API.get("/timetable/config").then(({ data }) => setConfig(data.config || null)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    API.get("/timetable/entries", { params: viewMode === "date" ? { date } : {} })
+      .then(({ data }) => {
+        if (!active) return;
+        if (viewMode === "date") {
+          setData({
+            entries: data.entries || [],
+            resolution: data.resolution || null,
+            warning: data.warning || "",
+            classLabel: data.classLabel || "",
+          });
+        } else {
+          setAllEntries(data.entries || []);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || "Failed to load timetable.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, viewMode]);
 
   return (
     <div className="timetable-page">
-      {/* Header */}
       <div className="page-header">
-        <h1>
-          <FaCalendarAlt />
-          Class Timetable
-        </h1>
-
-        <p>III B.Sc B - Weekly Schedule</p>
+        <h1><FaCalendarAlt /> Class Timetable</h1>
+        <p>{data.classLabel ? `${data.classLabel} — ` : ""}5-period schedule (08:30 – 13:00)</p>
       </div>
 
-      {/* Timetable Card */}
-      <div className="timetable-card">
-        <div className="table-wrapper">
-          <table className="weekly-timetable">
-            <thead>
-              <tr>
-                <th>
-                  <FaCalendarAlt />
-                  Day
-                </th>
-
-                {timeSlots.map((time, index) => (
-                  <th key={index}>
-                    <FaClock />
-                    {time}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody>
-              {timetable.map((day) => (
-                <tr key={day.day}>
-                  <td className="day-name">
-                    {day.day}
-                  </td>
-
-                  {day.periods.map((subject, index) => (
-                    <td
-                      key={index}
-                      className={
-                        subject === "Break"
-                          ? "break-cell"
-                          : ""
-                      }
-                    >
-                      {subject}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="tt-controls">
+        {viewMode === "date" && (
+          <label className="tt-field">
+            Date
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        )}
+        <div className="tt-tabs">
+          <button
+            type="button"
+            className={`tt-tab ${viewMode === "date" ? "active" : ""}`}
+            onClick={() => setViewMode("date")}
+          >
+            By Date
+          </button>
+          <button
+            type="button"
+            className={`tt-tab ${viewMode === "all" ? "active" : ""}`}
+            onClick={() => setViewMode("all")}
+          >
+            All Day Orders
+          </button>
         </div>
+        {viewMode === "date" && <DayOrderBadge resolution={data.resolution} />}
       </div>
+
+      {error && <div className="tt-alert tt-alert-error">{error}</div>}
+      {data.warning && <div className="tt-alert">{data.warning}</div>}
+
+      {loading ? (
+        <div className="timetable-card">Loading timetable…</div>
+      ) : viewMode === "date" ? (
+        <TimetableGrid
+          entries={data.entries}
+          config={config}
+          title="Daily Schedule"
+          subtitle={data.resolution?.state === "HOLIDAY" ? "Holiday" : ""}
+          emptyMessage={
+            data.resolution?.state === "HOLIDAY"
+              ? "Holiday — no classes."
+              : "No classes assigned for this date."
+          }
+        />
+      ) : (
+        <TimetableGrid
+          entries={allEntries}
+          config={config}
+          title="All Day Orders"
+          subtitle="Official CS Odd Semester 2026-2027 timetable"
+          emptyMessage="No timetable entries found."
+        />
+      )}
     </div>
   );
 };

@@ -62,6 +62,7 @@ import HodDepartment from "./pages/hod/HodDepartment";
 import HodFees from "./pages/hod/HodFees";
 import HodGeneralAttendance from "./pages/hod/HodGeneralAttendance";
 import HodMarks from "./pages/hod/HodMarks";
+import HodTimetable from "./pages/hod/HodTimetable";
 
 // Principal
 // The principal is a faculty member with the isPrincipal
@@ -69,11 +70,13 @@ import HodMarks from "./pages/hod/HodMarks";
 // reuses the HOD component - the scoping is done on the
 // server from the same flag.
 import PrincipalDashboard from "./pages/principal/PrincipalDashboard";
+import PrincipalTimetable from "./pages/principal/PrincipalTimetable";
 
 // Admin
 import Department from "./pages/admin/Department";
 import Result from "./pages/admin/Result";
 import AdminFees from "./pages/admin/Fees";
+import AdminTimetable from "./pages/admin/AdminTimetable";
 
 // Context
 import { ThemeProvider } from "./context/ThemeContext";
@@ -486,6 +489,15 @@ function DashboardLayout() {
             />
 
             <Route
+              path="/admin/timetable"
+              element={
+                <AdminOnly>
+                  <AdminTimetable />
+                </AdminOnly>
+              }
+            />
+
+            <Route
               path="/adminstudents"
               element={
                 <AdminOnly>
@@ -691,6 +703,15 @@ function DashboardLayout() {
               }
             />
 
+            <Route
+              path="/hod/timetable"
+              element={
+                <HodOnly>
+                  <HodTimetable />
+                </HodOnly>
+              }
+            />
+
             {/* =========================================
                 PRINCIPAL
 
@@ -714,6 +735,15 @@ function DashboardLayout() {
               element={
                 <PrincipalOnly>
                   <HodFacultyRequests />
+                </PrincipalOnly>
+              }
+            />
+
+            <Route
+              path="/principal/timetable"
+              element={
+                <PrincipalOnly>
+                  <PrincipalTimetable />
                 </PrincipalOnly>
               }
             />

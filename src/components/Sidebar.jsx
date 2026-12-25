@@ -107,6 +107,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       path: "/admin/fees",
     },
     {
+      title: "Timetable",
+      icon: <FaCalendarAlt />,
+      path: "/admin/timetable",
+    },
+    {
       title: "Reports",
       icon: <FaFileAlt />,
       path: "/adminreports",
@@ -242,6 +247,11 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       path: "/hod/marks",
     },
     {
+      title: "Timetable",
+      icon: <FaCalendarAlt />,
+      path: "/hod/timetable",
+    },
+    {
       title: "Notices",
       icon: <FaBullhorn />,
       path: "/faculty/notices",
@@ -351,12 +361,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
     {
       title: "Timetable",
       icon: <FaCalendarAlt />,
-      path: "/studenttimetable",
+      path: "/principal/timetable",
     },
     {
-      title: "Fees",
-      icon: <FaMoneyBillWave />,
-      path: "/fees",
+      title: "Notices",
+      icon: <FaBullhorn />,
+      path: "/faculty/notices",
     },
     {
       title: "Library",

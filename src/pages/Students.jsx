@@ -18,6 +18,10 @@ const initialFormData = {
   department: "CSE",
   year: "I",
   section: "",
+  program: "",
+  semester: "",
+  academicYear: "2026-2027",
+  classLabel: "",
   cgpa: "",
   phone: "",
 };
@@ -134,6 +138,10 @@ const Students = () => {
       department: student.department || "CSE",
       year: student.year || "I",
       section: student.section || "",
+      program: student.program || "",
+      semester: student.semester || "",
+      academicYear: student.academicYear || "2026-2027",
+      classLabel: student.classLabel || "",
       cgpa: student.cgpa ?? "",
       phone: student.phone || "",
     });
@@ -181,6 +189,10 @@ const Students = () => {
           .toUpperCase(),
 
         section: formData.section.trim().toUpperCase(),
+        program: formData.program.trim().toUpperCase(),
+        semester: formData.semester.trim(),
+        academicYear: formData.academicYear.trim(),
+        classLabel: formData.classLabel.trim().toUpperCase(),
 
         cgpa: Number(formData.cgpa),
 
@@ -738,6 +750,66 @@ const Students = () => {
                     disabled={submitting}
                   />
 
+                </div>
+
+                {/* PROGRAM */}
+
+                <div className="form-group">
+                  <label htmlFor="program">Program (optional)</label>
+                  <input
+                    id="program"
+                    type="text"
+                    name="program"
+                    placeholder="Example: BSC"
+                    value={formData.program}
+                    onChange={handleInputChange}
+                    disabled={submitting}
+                  />
+                </div>
+
+                {/* SEMESTER */}
+
+                <div className="form-group">
+                  <label htmlFor="semester">Semester (optional)</label>
+                  <input
+                    id="semester"
+                    type="text"
+                    name="semester"
+                    placeholder="Example: 5"
+                    value={formData.semester}
+                    onChange={handleInputChange}
+                    disabled={submitting}
+                  />
+                </div>
+
+                {/* ACADEMIC YEAR */}
+
+                <div className="form-group">
+                  <label htmlFor="academicYear">Academic Year (optional)</label>
+                  <input
+                    id="academicYear"
+                    type="text"
+                    name="academicYear"
+                    placeholder="Example: 2026-2027"
+                    value={formData.academicYear}
+                    onChange={handleInputChange}
+                    disabled={submitting}
+                  />
+                </div>
+
+                {/* CLASS LABEL */}
+
+                <div className="form-group">
+                  <label htmlFor="classLabel">Timetable Class Label (optional)</label>
+                  <input
+                    id="classLabel"
+                    type="text"
+                    name="classLabel"
+                    placeholder="Example: III BSC B"
+                    value={formData.classLabel}
+                    onChange={handleInputChange}
+                    disabled={submitting}
+                  />
                 </div>
 
                 {/* CGPA */}
