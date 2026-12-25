@@ -129,7 +129,27 @@ const AdminTimetable = () => {
       if (editing) {
         await API.put(`/timetable/entries/${editing}`, payload);
       } else {
-        await API.post("/timetable/entries", payload);
+        try {
+          await API.post("/timetable/entries", payload);
+        } catch (postErr) {
+          if (postErr.response?.status !== 409) throw postErr;
+          const existing = await API.get("/timetable/entries", {
+            params: {
+              classLabel: payload.classLabel,
+              dayOrder: payload.dayOrder,
+              period: payload.period,
+            },
+          });
+          const match = (existing.data.entries || []).find(
+            (item) =>
+              String(item.classLabel || "").toUpperCase() ===
+                String(payload.classLabel || "").toUpperCase() &&
+              Number(item.dayOrder) === Number(payload.dayOrder) &&
+              Number(item.period) === Number(payload.period)
+          );
+          if (!match) throw postErr;
+          await API.put(`/timetable/entries/${match._id}`, payload);
+        }
       }
       setMessage("Timetable entry saved.");
       setModalOpen(false);
