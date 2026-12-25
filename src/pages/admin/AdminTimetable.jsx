@@ -101,8 +101,19 @@ const AdminTimetable = () => {
     e.preventDefault();
     setError("");
     setMessage("");
+    const tokens = String(form.classLabel || "")
+      .trim()
+      .toUpperCase()
+      .split(/\s+/)
+      .filter(Boolean);
     const payload = {
       ...form,
+      academicYear: form.academicYear || "2026-2027",
+      semesterType: form.semesterType || "ODD",
+      department: form.department || "CS",
+      classYear: form.classYear || tokens[0] || "",
+      program: form.program || tokens[1] || "",
+      section: form.section || tokens.slice(2).join(" "),
       facultyInitials: form.facultyInitials
         .split(",")
         .map((s) => s.trim().toUpperCase())
