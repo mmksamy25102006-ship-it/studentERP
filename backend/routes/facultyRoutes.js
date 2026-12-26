@@ -52,8 +52,12 @@ router.get(
   isFacultyOrAdmin,
   async (req, res) => {
   try {
+    const select =
+      req.user.role === "admin"
+        ? "+plainPassword -password"
+        : "-password -plainPassword";
     const faculty = await User.find({ role: "faculty" })
-      .select("-password")
+      .select(select)
       .sort({ createdAt: -1 });
 
     res.json(faculty);
@@ -238,6 +242,7 @@ router.post(
       name: name.trim(),
       email: cleanEmail,
       password: hashedPassword,
+      plainPassword: generatedPassword,
       role: "faculty",
       facultyId: cleanFacultyId,
       department: department.trim(),
@@ -259,6 +264,7 @@ router.post(
     const facultyResponse = faculty.toObject();
 
     delete facultyResponse.password;
+    delete facultyResponse.plainPassword;
 
     res.status(201).json({
       success: true,
@@ -490,6 +496,7 @@ router.put(
 
     if (password && password.trim() !== "") {
       faculty.password = await bcrypt.hash(password, 10);
+      faculty.plainPassword = password.trim();
     }
 
     await faculty.save();

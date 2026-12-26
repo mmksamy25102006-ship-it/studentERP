@@ -1734,3 +1734,32 @@
         display: none;
     }
 }
+
+.password-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.password-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: #334155;
+}
+
+.password-toggle-btn {
+  border: none;
+  background: #eef2ff;
+  color: #4f46e5;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  background: #e0e7ff;
+}

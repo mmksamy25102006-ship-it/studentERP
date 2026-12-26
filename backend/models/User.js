@@ -23,6 +23,12 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
+    plainPassword: {
+      type: String,
+      default: "",
+      select: false,
+    },
+
     role: {
       type: String,
       enum: ["student", "faculty", "admin"],

@@ -20,6 +20,8 @@ import {
   FaIdCard,
   FaUserTie,
   FaUniversity,
+  FaEye,
+  FaEyeSlash,
 } from "react-icons/fa";
 
 import "./Faculty.css";
@@ -64,6 +66,8 @@ const Faculty = () => {
   const [loading, setLoading] = useState(true);
 
   const [saving, setSaving] = useState(false);
+
+  const [visiblePasswords, setVisiblePasswords] = useState({});
 
   // =====================================================
   // FETCH FACULTY FROM DATABASE
@@ -533,6 +537,7 @@ const Faculty = () => {
               <th>Designation</th>
               <th>Experience</th>
               <th>Email</th>
+              <th>Password</th>
               <th>Action</th>
             </tr>
 
@@ -548,7 +553,7 @@ const Faculty = () => {
               <tr>
 
                 <td
-                  colSpan="7"
+                  colSpan="8"
                   className="no-data"
                 >
 
@@ -656,6 +661,35 @@ const Faculty = () => {
 
                     </td>
 
+                    {/* PASSWORD */}
+
+                    <td>
+                      <div className="password-cell">
+                        <span className="password-text">
+                          {item.plainPassword
+                            ? visiblePasswords[item._id]
+                              ? item.plainPassword
+                              : "••••••••"
+                            : "Not set"}
+                        </span>
+                        {item.plainPassword && (
+                          <button
+                            className="password-toggle-btn"
+                            type="button"
+                            title={visiblePasswords[item._id] ? "Hide password" : "Show password"}
+                            onClick={() =>
+                              setVisiblePasswords((prev) => ({
+                                ...prev,
+                                [item._id]: !prev[item._id],
+                              }))
+                            }
+                          >
+                            {visiblePasswords[item._id] ? <FaEyeSlash /> : <FaEye />}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+
                     {/* ACTION */}
 
                     <td>
@@ -709,7 +743,7 @@ const Faculty = () => {
                 <tr>
 
                   <td
-                    colSpan="7"
+                    colSpan="8"
                     className="no-data"
                   >
 
