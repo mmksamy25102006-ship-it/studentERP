@@ -249,7 +249,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
     {
       title: "Timetable",
       icon: <FaCalendarAlt />,
-      path: "/hod/timetable",
+      path: "/principal/timetable",
     },
     {
       title: "Notices",
