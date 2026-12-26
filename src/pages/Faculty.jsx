@@ -22,6 +22,7 @@ import {
   FaUniversity,
   FaEye,
   FaEyeSlash,
+  FaKey,
 } from "react-icons/fa";
 
 import "./Faculty.css";
@@ -384,6 +385,56 @@ const Faculty = () => {
   // DELETE FACULTY
   // =====================================================
 
+  const handleResetPassword = async (item) => {
+    const confirmReset = window.confirm(
+      `Generate a new login password for ${item.name}?`
+    );
+
+    if (!confirmReset) return;
+
+    try {
+      const response = await API.put(
+        `/faculty/${item._id}/reset-password`,
+        {}
+      );
+
+      const updatedFaculty = response.data.faculty;
+
+      setFaculty((prev) =>
+        prev.map((entry) =>
+          entry._id === item._id
+            ? {
+                ...updatedFaculty,
+                id:
+                  updatedFaculty.facultyId ||
+                  updatedFaculty.id ||
+                  "",
+              }
+            : entry
+        )
+      );
+
+      setVisiblePasswords((prev) => ({
+        ...prev,
+        [item._id]: true,
+      }));
+
+      alert(
+        "Password reset successfully\n\n" +
+          "New login password: " +
+          response.data.temporaryPassword +
+          "\nShare this with the faculty member."
+      );
+    } catch (error) {
+      console.error("Reset Faculty Password Error:", error);
+
+      alert(
+        error.response?.data?.message ||
+          "Failed to reset faculty password"
+      );
+    }
+  };
+
   const handleDelete = async (id, name) => {
     const confirmDelete = window.confirm(
       `Are you sure you want to delete ${name}?`
@@ -670,7 +721,7 @@ const Faculty = () => {
                             ? visiblePasswords[item._id]
                               ? item.plainPassword
                               : "••••••••"
-                            : "Not set"}
+                            : "Unavailable"}
                         </span>
                         {item.plainPassword && (
                           <button
@@ -687,6 +738,14 @@ const Faculty = () => {
                             {visiblePasswords[item._id] ? <FaEyeSlash /> : <FaEye />}
                           </button>
                         )}
+                        <button
+                          className="password-toggle-btn"
+                          type="button"
+                          title="Generate New Password"
+                          onClick={() => handleResetPassword(item)}
+                        >
+                          <FaKey />
+                        </button>
                       </div>
                     </td>
 

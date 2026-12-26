@@ -264,7 +264,6 @@ router.post(
     const facultyResponse = faculty.toObject();
 
     delete facultyResponse.password;
-    delete facultyResponse.plainPassword;
 
     res.status(201).json({
       success: true,
@@ -516,6 +515,58 @@ router.put(
     res.status(500).json({
       success: false,
       message: "Failed to update faculty",
+    });
+  }
+});
+
+// =====================================================
+// RESET FACULTY PASSWORD (ADMIN ONLY)
+// =====================================================
+
+router.put(
+  "/:id/reset-password",
+  verifyToken,
+  isAdmin,
+  async (req, res) => {
+  try {
+    const faculty = await User.findOne({
+      _id: req.params.id,
+      role: "faculty",
+    });
+
+    if (!faculty) {
+      return res.status(404).json({
+        success: false,
+        message: "Faculty not found",
+      });
+    }
+
+    const newPassword =
+      req.body?.password && String(req.body.password).trim()
+        ? String(req.body.password).trim()
+        : randomFacultyPassword();
+
+    faculty.password = await bcrypt.hash(newPassword, 10);
+    faculty.plainPassword = newPassword;
+
+    await faculty.save();
+
+    const facultyResponse = faculty.toObject();
+
+    delete facultyResponse.password;
+
+    res.json({
+      success: true,
+      message: "Faculty password updated successfully",
+      temporaryPassword: newPassword,
+      faculty: facultyResponse,
+    });
+  } catch (error) {
+    console.error("Reset Faculty Password Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to reset faculty password",
     });
   }
 });
