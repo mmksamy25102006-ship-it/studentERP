@@ -16,7 +16,13 @@ const PrincipalTimetable = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    API.get("/timetable/classes").then(({ data }) => setClasses(data.classes || [])).catch(() => {});
+    API.get("/timetable/classes")
+      .then(({ data }) => {
+        const list = data.classes || [];
+        setClasses(list);
+        if (list.length && !classFilter) setClassFilter(list[0]);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
