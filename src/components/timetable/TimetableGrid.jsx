@@ -64,15 +64,18 @@ const TimetableGrid = ({
 }) => {
   const columns = getPeriodColumns(config);
   const periodNumbers = columns.filter((c) => c.kind === "period").map((c) => c.period);
+  const dayOrders = entries.length
+    ? [...new Set(entries.map((e) => Number(e.dayOrder)).filter((d) => d >= 1 && d <= 6))].sort((a, b) => a - b)
+    : [1, 2, 3, 4, 5, 6];
   const byDay = {};
-  periodNumbers.forEach((d) => {
+  dayOrders.forEach((d) => {
     byDay[d] = {};
   });
 
   entries.forEach((e) => {
     const d = Number(e.dayOrder);
     const p = Number(e.period);
-    if (!byDay[d] || !byDay[d][p]) return;
+    if (!byDay[d]) byDay[d] = {};
     byDay[d][p] = e;
   });
 
@@ -108,7 +111,7 @@ const TimetableGrid = ({
             </tr>
           </thead>
           <tbody>
-            {periodNumbers.map((dayOrder) => {
+            {dayOrders.map((dayOrder) => {
               let skipUntil = 0;
               return (
                 <tr key={dayOrder}>
