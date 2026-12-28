@@ -23,7 +23,7 @@ import {
 
 import API from "../../api";
 import {
-  timetable,
+  DEFAULT_TIMETABLE_CONFIG,
   timings,
 } from "../../data/timetableData";
 
@@ -93,6 +93,17 @@ const FacultyAttendance = () => {
   const [subject, setSubject] =
     useState("");
 
+  const [selectedDaySchedule, setSelectedDaySchedule] =
+    useState([]);
+
+  const [dayOrder, setDayOrder] = useState(null);
+
+  const [timetableWarning, setTimetableWarning] =
+    useState("");
+
+  const [scheduleLoading, setScheduleLoading] =
+    useState(true);
+
   const [searchParams] = useSearchParams();
   const [prefillApplied, setPrefillApplied] = useState(false);
   const [prefillContext, setPrefillContext] = useState({
@@ -155,34 +166,101 @@ const FacultyAttendance = () => {
     return getDayName(selectedDate);
   }, [selectedDate]);
 
-  /* =======================================================
-     GET TIMETABLE FOR SELECTED DATE
-     ======================================================= */
-
-  const selectedDaySchedule = useMemo(() => {
-    const row = timetable.find(
-      (item) =>
-        item.day.toLowerCase() ===
-        selectedDay.toLowerCase()
-    );
-
-    if (!row) {
-      return [];
-    }
-
-    return row.periods
-      .map((subjectName, index) => ({
-        actualPeriod: index + 1,
-        subject: subjectName,
-        timing: timings[index] || "",
-      }))
-      .filter(
-        (item) =>
-          item.subject &&
-          item.subject.toLowerCase() !==
-            "break"
+  const getPeriodTiming = (period) => {
+    const configPeriod =
+      DEFAULT_TIMETABLE_CONFIG.periods.find(
+        (item) => item.period === Number(period)
       );
-  }, [selectedDay]);
+
+    return configPeriod
+      ? `${configPeriod.start} - ${configPeriod.end}`
+      : timings[Number(period) - 1] || "";
+  };
+
+  useEffect(() => {
+    if (!selectedDate || !loggedInUser?.role) return;
+
+    let active = true;
+
+    const loadSchedule = async () => {
+      try {
+        setScheduleLoading(true);
+        setTimetableWarning("");
+
+        const response = await API.get(
+          "/timetable/entries",
+          { params: { date: selectedDate } }
+        );
+
+        if (!active) return;
+
+        const payload = response.data || {};
+        const entries = Array.isArray(payload)
+          ? payload
+          : payload.entries || [];
+
+        setDayOrder(payload.dayOrder || null);
+
+        if (payload.warning) {
+          setTimetableWarning(payload.warning);
+        } else if (payload.resolution?.state === "HOLIDAY") {
+          setTimetableWarning("Holiday - no classes scheduled.");
+        } else if (!payload.dayOrder) {
+          setTimetableWarning(
+            "No day order assigned for this date - select a date with an assigned day order."
+          );
+        }
+
+        const grouped = new Map();
+
+        entries.forEach((entry) => {
+          const period = Number(entry.period);
+
+          if (!period || period < 1 || period > 5) return;
+
+          if (!grouped.has(period)) {
+            grouped.set(period, []);
+          }
+
+          grouped.get(period).push(entry);
+        });
+
+        const schedule = Array.from(grouped.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([period, items]) => ({
+            actualPeriod: period,
+            subject: String(
+              items[0]?.subjectName ||
+                items[0]?.subjectRaw ||
+                ""
+            ).trim(),
+            timing: getPeriodTiming(period),
+            classLabel: items[0]?.classLabel || "",
+            items,
+          }))
+          .filter((item) => item.subject);
+
+        setSelectedDaySchedule(schedule);
+      } catch (err) {
+        if (active) {
+          setSelectedDaySchedule([]);
+          setDayOrder(null);
+          setTimetableWarning(
+            err.response?.data?.message ||
+              "Unable to load your timetable."
+          );
+        }
+      } finally {
+        if (active) setScheduleLoading(false);
+      }
+    };
+
+    loadSchedule();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedDate, loggedInUser?.role, loggedInUser?.facultyId]);
 
   /* =======================================================
      DISPLAY PERIOD NUMBER
@@ -709,16 +787,28 @@ const FacultyAttendance = () => {
             facultyId,
 
             semester:
-              prefillContext.semester || undefined,
+              prefillContext.semester ||
+              selectedClass?.items?.[0]
+                ?.semesterType ||
+              undefined,
 
             section:
-              prefillContext.section || undefined,
+              prefillContext.section ||
+              selectedClass?.items?.[0]
+                ?.section ||
+              undefined,
 
             department:
-              prefillContext.department || undefined,
+              prefillContext.department ||
+              selectedClass?.items?.[0]
+                ?.department ||
+              undefined,
 
             year:
-              prefillContext.year || undefined,
+              prefillContext.year ||
+              selectedClass?.items?.[0]
+                ?.classYear ||
+              undefined,
           })
         )
       );
@@ -1080,16 +1170,32 @@ const FacultyAttendance = () => {
           <div className="fa-class-badge">
 
             <span>
-              CLASS
+              DAY ORDER
             </span>
 
             <strong>
-              Computer Science
+              {dayOrder
+                ? `Day Order ${dayOrder}`
+                : "Not assigned"}
             </strong>
 
           </div>
 
         </div>
+
+        {timetableWarning && (
+          <div className="fa-error">
+
+            <strong>
+              Timetable
+            </strong>
+
+            <span>
+              {timetableWarning}
+            </span>
+
+          </div>
+        )}
 
         {/* =================================================
             CONTROLS
@@ -1173,8 +1279,12 @@ const FacultyAttendance = () => {
                         {index + 1}{" "}
                         —{" "}
                         {
+                          item.subject
+                        }{" "}
+                        (
+                        {
                           item.timing
-                        }
+                        })
                       </option>
                     )
                   )
