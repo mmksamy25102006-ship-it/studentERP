@@ -308,10 +308,13 @@ const FacultyAttendance = () => {
 
     if (!exists) {
       const subjectParam = (searchParams.get("subject") || "").trim().toLowerCase();
+      const classLabelParam = (searchParams.get("classLabel") || "").trim().toLowerCase();
       const matched = subjectParam
         ? selectedDaySchedule.find(
             (item) =>
-              String(item.subject || "").trim().toLowerCase() === subjectParam
+              String(item.subject || "").trim().toLowerCase() === subjectParam &&
+              (!classLabelParam ||
+                String(item.classLabel || "").trim().toLowerCase() === classLabelParam)
           )
         : null;
       const first = matched || selectedDaySchedule[0];

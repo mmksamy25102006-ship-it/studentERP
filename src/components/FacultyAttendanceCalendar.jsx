@@ -17,122 +17,271 @@ import "./FacultyAttendanceCalendar.css";
 const pad = (n) => String(n).padStart(2, "0");
 const toDateString = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const monthValue = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const norm = (v) => String(v ?? "").trim().toLowerCase();
+const normId = (v) => String(v ?? "").trim().toUpperCase();
+
+const contextMatches = (record = {}, assignment = {}) =>
+  [
+    ["semester", "semester"],
+    ["section", "section"],
+    ["department", "department"],
+    ["year", "year"],
+  ].every(([recordKey, assignmentKey]) => {
+    const recordValue = norm(record[recordKey]);
+    const assignmentValue = norm(assignment[assignmentKey]);
+    if (!recordValue || !assignmentValue) return true;
+    return recordValue === assignmentValue;
+  });
+
+const matchesAssignment = (
+  record = {},
+  assignment = {},
+  expectedPeriods = [],
+  dateStr,
+  facultyId
+) =>
+  norm(record.date) === dateStr &&
+  normId(record.facultyId) === normId(facultyId) &&
+  norm(record.subject) === norm(assignment.subject) &&
+  expectedPeriods.includes(Number(record.period)) &&
+  contextMatches(record, assignment);
 
 const FacultyAttendanceCalendar = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const facultyId = user?.facultyId || localStorage.getItem("facultyId") || "";
 
-  const [assignments, setAssignments] = useState([]);
+  const [entriesByDate, setEntriesByDate] = useState({});
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [viewDate, setViewDate] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [monthData, setMonthData] = useState({ days: {} });
-  const [loadingAssignments, setLoadingAssignments] = useState(true);
-  const [loadingMonth, setLoadingMonth] = useState(false);
+  const [loadingMonth, setLoadingMonth] = useState(true);
   const [error, setError] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
-  const [dayDetails, setDayDetails] = useState(null);
-  const [loadingDetails, setLoadingDetails] = useState(false);
-  const [detailsError, setDetailsError] = useState("");
 
   const todayStr = useMemo(() => toDateString(new Date()), []);
+
+  const assignments = useMemo(() => {
+    const grouped = new Map();
+
+    Object.values(entriesByDate).forEach((dayInfo) => {
+      (dayInfo?.entries || []).forEach((entry) => {
+        const subject = String(entry.subjectName || entry.subjectRaw || "").trim();
+        if (!subject) return;
+
+        const classLabel = String(entry.classLabel || "").trim();
+        const key = `${norm(subject)}__${norm(classLabel)}`;
+
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            _id: key,
+            subject,
+            classLabel,
+            semester: entry.semesterType || "",
+            section: entry.section || "",
+            department: entry.department || "",
+            year: entry.classYear || "",
+            periodsByDayOrder: {},
+          });
+        }
+
+        const dayOrder = Number(entry.dayOrder);
+        const assignment = grouped.get(key);
+
+        if (!assignment.periodsByDayOrder[dayOrder]) {
+          assignment.periodsByDayOrder[dayOrder] = [];
+        }
+
+        const period = Number(entry.period);
+        if (!assignment.periodsByDayOrder[dayOrder].includes(period)) {
+          assignment.periodsByDayOrder[dayOrder].push(period);
+        }
+      });
+    });
+
+    return Array.from(grouped.values()).map((assignment) => {
+      const periodsByDayOrder = {};
+      Object.keys(assignment.periodsByDayOrder)
+        .sort((a, b) => Number(a) - Number(b))
+        .forEach((dayOrder) => {
+          periodsByDayOrder[dayOrder] = assignment.periodsByDayOrder[dayOrder].sort((a, b) => a - b);
+        });
+      return { ...assignment, periodsByDayOrder };
+    });
+  }, [entriesByDate]);
 
   const selectedAssignment = useMemo(
     () => assignments.find((a) => String(a._id) === String(selectedAssignmentId)) || null,
     [assignments, selectedAssignmentId]
   );
 
-  const loadAssignments = useCallback(async () => {
+  useEffect(() => {
+    if (!selectedAssignmentId && assignments.length > 0) {
+      setSelectedAssignmentId(assignments[0]._id);
+    } else if (selectedAssignmentId && !assignments.some((a) => a._id === selectedAssignmentId)) {
+      setSelectedAssignmentId(assignments[0]?._id || "");
+    }
+  }, [assignments, selectedAssignmentId]);
+
+  const loadMonth = useCallback(async () => {
     if (!facultyId) {
-      setAssignments([]);
-      setLoadingAssignments(false);
+      setEntriesByDate({});
+      setAttendanceRecords([]);
+      setLoadingMonth(false);
       setError("Your account has no faculty ID. Contact the admin.");
       return;
     }
-    try {
-      setLoadingAssignments(true);
-      setError("");
-      const res = await API.get(`/faculty-subjects/faculty/${encodeURIComponent(facultyId)}`);
-      const list = Array.isArray(res.data?.subjects) ? res.data.subjects : [];
-      setAssignments(list);
-      setSelectedAssignmentId((prev) => {
-        if (prev && list.some((a) => String(a._id) === String(prev))) return prev;
-        return list[0]?._id ? String(list[0]._id) : "";
-      });
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to load faculty subject assignments.");
-      setAssignments([]);
-      setSelectedAssignmentId("");
-    } finally {
-      setLoadingAssignments(false);
-    }
-  }, [facultyId]);
 
-  useEffect(() => {
-    loadAssignments();
-  }, [loadAssignments]);
+    let active = true;
 
-  const loadMonth = useCallback(async () => {
-    if (!selectedAssignmentId) {
-      setMonthData({ days: {} });
-      return;
-    }
     try {
       setLoadingMonth(true);
       setError("");
-      const month = monthValue(viewDate);
-      const res = await API.get("/attendance/calendar", {
-        params: { month, assignmentId: selectedAssignmentId },
-      });
-      setMonthData({
-        month: res.data?.month || month,
-        from: res.data?.from,
-        to: res.data?.to,
-        days: res.data?.days || {},
-      });
+
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth();
+      const lastDate = new Date(year, month + 1, 0).getDate();
+      const dates = Array.from({ length: lastDate }, (_, i) => `${year}-${pad(month + 1)}-${pad(i + 1)}`);
+      const nextEntries = {};
+      let warning = "";
+
+      for (let i = 0; i < dates.length; i += 8) {
+        const batch = dates.slice(i, i + 8);
+        const settled = await Promise.all(
+          batch.map(async (dateStr) => {
+            try {
+              const res = await API.get("/timetable/entries", { params: { date: dateStr } });
+              return [dateStr, res.data || {}];
+            } catch (err) {
+              return [dateStr, { error: err.response?.data?.message || "Unable to load timetable." }];
+            }
+          })
+        );
+
+        settled.forEach(([dateStr, data]) => {
+          nextEntries[dateStr] = {
+            dayOrder: data.dayOrder || null,
+            resolution: data.resolution || null,
+            entries: Array.isArray(data.entries) ? data.entries : [],
+            warning: data.warning || "",
+            error: data.error || "",
+          };
+          if (!warning && (data.warning || data.error)) {
+            warning = data.warning || data.error;
+          }
+        });
+      }
+
+      if (!active) return;
+
+      setEntriesByDate(nextEntries);
+
+      try {
+        const attendanceRes = await API.get("/attendance");
+        if (active) {
+          setAttendanceRecords(
+            Array.isArray(attendanceRes.data?.attendance)
+              ? attendanceRes.data.attendance
+              : Array.isArray(attendanceRes.data)
+                ? attendanceRes.data
+                : []
+          );
+        }
+      } catch (err) {
+        if (active) {
+          setAttendanceRecords([]);
+          setError(err.response?.data?.message || "Unable to load attendance records.");
+        }
+      }
+
+      if (active && warning) {
+        setError((prev) => prev || warning);
+      }
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to load attendance calendar.");
-      setMonthData({ days: {} });
+      if (active) {
+        setError(err.response?.data?.message || "Unable to load attendance calendar.");
+        setEntriesByDate({});
+      }
     } finally {
-      setLoadingMonth(false);
+      if (active) setLoadingMonth(false);
     }
-  }, [selectedAssignmentId, viewDate]);
+  }, [facultyId, viewDate]);
 
   useEffect(() => {
     loadMonth();
   }, [loadMonth]);
 
-  const loadDayDetails = useCallback(async (dateStr) => {
-    if (!selectedAssignmentId || !dateStr) return;
-    try {
-      setLoadingDetails(true);
-      setDetailsError("");
-      const res = await API.get("/attendance/day", {
-        params: { date: dateStr, assignmentId: selectedAssignmentId },
-      });
-      setDayDetails(res.data);
-    } catch (err) {
-      setDetailsError(err.response?.data?.message || "Unable to load attendance details.");
-      setDayDetails(null);
-    } finally {
-      setLoadingDetails(false);
-    }
-  }, [selectedAssignmentId]);
+  const monthData = useMemo(() => {
+    const days = {};
+
+    Object.keys(entriesByDate).forEach((dateStr) => {
+      const dayInfo = entriesByDate[dateStr] || {};
+      const dayOrder = dayInfo.dayOrder || null;
+      const resolution = dayInfo.resolution || null;
+      const expectedPeriods = dayOrder && selectedAssignment
+        ? selectedAssignment.periodsByDayOrder?.[dayOrder] || []
+        : [];
+
+      const matching = selectedAssignment
+        ? attendanceRecords.filter((record) =>
+            matchesAssignment(record, selectedAssignment, expectedPeriods, dateStr, facultyId)
+          )
+        : [];
+
+      const recorded = matching.length > 0;
+      const periods = [...new Set(matching.map((r) => Number(r.period)).filter(Number.isFinite))].sort((a, b) => a - b);
+
+      days[dateStr] = {
+        recorded,
+        totalMarked: matching.length,
+        present: matching.filter((r) => String(r.status).toLowerCase() === "present").length,
+        absent: matching.filter((r) => String(r.status).toLowerCase() === "absent").length,
+        periods,
+        dayOrder,
+        resolution,
+        expectedPeriods,
+        attendance: matching,
+        subject: selectedAssignment?.subject || "",
+      };
+    });
+
+    return { days };
+  }, [entriesByDate, attendanceRecords, selectedAssignment, facultyId]);
+
+  const dayDetails = useMemo(() => {
+    if (!selectedDate || !monthData.days?.[selectedDate]) return null;
+
+    const info = monthData.days[selectedDate];
+
+    return {
+      assignment: {
+        subject: selectedAssignment?.subject || "",
+        classLabel: selectedAssignment?.classLabel || "",
+        semester: selectedAssignment?.semester || "",
+        section: selectedAssignment?.section || "",
+        department: selectedAssignment?.department || "",
+        year: selectedAssignment?.year || "",
+      },
+      summary: {
+        totalMarked: info.totalMarked,
+        present: info.present,
+        absent: info.absent,
+        periods: info.periods,
+      },
+      attendance: info.attendance,
+    };
+  }, [selectedDate, monthData, selectedAssignment]);
 
   const handlePrevMonth = () => {
     setSelectedDate("");
-    setDayDetails(null);
-    setDetailsError("");
     setViewDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1));
   };
 
   const handleNextMonth = () => {
     setSelectedDate("");
-    setDayDetails(null);
-    setDetailsError("");
     setViewDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
   };
 
@@ -140,24 +289,24 @@ const FacultyAttendanceCalendar = () => {
     if (!selectedAssignment) return;
     const params = new URLSearchParams({
       date: dateStr,
-      assignmentId: String(selectedAssignment._id),
       subject: selectedAssignment.subject || "",
       semester: selectedAssignment.semester || "",
       section: selectedAssignment.section || "",
       department: selectedAssignment.department || "",
       year: selectedAssignment.year || "",
+      classLabel: selectedAssignment.classLabel || "",
+      dayOrder: String(entriesByDate[dateStr]?.dayOrder || ""),
     });
     navigate(`/faculty/attendance?${params.toString()}`);
   };
 
   const handleDayClick = (dateStr) => {
-    if (!dateStr || !selectedAssignment) return;
-    if (dateStr > todayStr) return; // future neutral
+    if (!selectedAssignment || dateStr > todayStr) return;
+    const info = monthData.days?.[dateStr];
+    if (!info?.expectedPeriods?.length) return;
 
-    const recorded = Boolean(monthData.days?.[dateStr]?.recorded);
-    if (recorded) {
+    if (info.recorded) {
       setSelectedDate(dateStr);
-      loadDayDetails(dateStr);
     } else {
       openMarkingPage(dateStr);
     }
@@ -173,18 +322,19 @@ const FacultyAttendanceCalendar = () => {
     for (let day = 1; day <= lastDate; day += 1) {
       const dateStr = `${year}-${pad(month + 1)}-${pad(day)}`;
       const info = monthData.days?.[dateStr];
-      const recorded = Boolean(info?.recorded);
       const future = dateStr > todayStr;
-      const status = future ? "future" : recorded ? "recorded" : "missing";
-      cells.push({ key: dateStr, empty: false, day, dateStr, status, info, future, recorded });
+      const scheduled = Boolean(info?.expectedPeriods?.length);
+      const recorded = Boolean(info?.recorded);
+      const status = future || !scheduled ? "future" : recorded ? "recorded" : "missing";
+      cells.push({ key: dateStr, empty: false, day, dateStr, status, info, future, recorded, scheduled });
     }
     return cells;
   }, [viewDate, monthData, todayStr]);
 
   const monthLabel = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const selectedAssignmentLabel = selectedAssignment
-    ? [selectedAssignment.subject, selectedAssignment.semester, selectedAssignment.section ? `Sec ${selectedAssignment.section}` : null, selectedAssignment.year ? `Year ${selectedAssignment.year}` : null, selectedAssignment.department].filter(Boolean).join(" • ")
-    : "No assignment selected";
+    ? [selectedAssignment.subject, selectedAssignment.classLabel, selectedAssignment.year ? `Year ${selectedAssignment.year}` : null, selectedAssignment.department].filter(Boolean).join(" • ")
+    : "No timetable assignment selected";
 
   return (
     <div className="faculty-attendance-calendar">
@@ -194,10 +344,10 @@ const FacultyAttendanceCalendar = () => {
           <div>
             <span className="facal-kicker">ATTENDANCE RECORD</span>
             <h2>Attendance Calendar</h2>
-            <p>Green means attendance was recorded for the selected assignment. Red means no record found. Future dates stay neutral.</p>
+            <p>Green means attendance was recorded from your mapped timetable. Red means no record found. Neutral days are future or unscheduled.</p>
           </div>
         </div>
-        <button type="button" className="facal-refresh-btn" onClick={loadMonth} disabled={loadingMonth || !selectedAssignmentId}>
+        <button type="button" className="facal-refresh-btn" onClick={loadMonth} disabled={loadingMonth || !facultyId}>
           <FaSyncAlt className={loadingMonth ? "facal-spin" : ""} />
           Refresh
         </button>
@@ -207,22 +357,20 @@ const FacultyAttendanceCalendar = () => {
 
       <div className="facal-controls">
         <label className="facal-field">
-          <span>CLASS / SUBJECT ASSIGNMENT</span>
+          <span>TIMETABLE CLASS / SUBJECT</span>
           <select
             value={selectedAssignmentId}
             onChange={(e) => {
               setSelectedAssignmentId(e.target.value);
               setSelectedDate("");
-              setDayDetails(null);
-              setDetailsError("");
             }}
-            disabled={loadingAssignments || assignments.length === 0}
+            disabled={loadingMonth || assignments.length === 0}
           >
-            {loadingAssignments && <option value="">Loading assignments...</option>}
-            {!loadingAssignments && assignments.length === 0 && <option value="">No active assignments</option>}
-            {!loadingAssignments && assignments.map((a) => (
+            {loadingMonth && <option value="">Loading timetable...</option>}
+            {!loadingMonth && assignments.length === 0 && <option value="">No mapped timetable assignments</option>}
+            {!loadingMonth && assignments.map((a) => (
               <option key={a._id} value={a._id}>
-                {a.subject} — {a.semester}{a.section ? ` — Sec ${a.section}` : ""}{a.department ? ` — ${a.department}` : ""}{a.year ? ` — Year ${a.year}` : ""}
+                {a.subject} — {a.classLabel}{a.section ? ` — Sec ${a.section}` : ""}
               </option>
             ))}
           </select>
@@ -233,8 +381,8 @@ const FacultyAttendanceCalendar = () => {
           <strong>{selectedAssignmentLabel}</strong>
           <small>
             {selectedAssignment
-              ? `Faculty: ${user?.name || "You"} (${selectedAssignment.facultyId || facultyId})`
-              : "Assign subjects to this faculty to view calendar status."}
+              ? `Faculty: ${user?.name || "You"} (${facultyId})`
+              : "Map your faculty initials in Admin to view calendar status."}
           </small>
         </div>
       </div>
@@ -268,7 +416,7 @@ const FacultyAttendanceCalendar = () => {
               ? `Attendance recorded on ${cell.dateStr}`
               : cell.status === "missing"
                 ? `No attendance record on ${cell.dateStr}. Click to mark attendance.`
-                : `Future date ${cell.dateStr}`;
+                : `No scheduled class or future date ${cell.dateStr}`;
             return (
               <button
                 type="button"
@@ -280,7 +428,7 @@ const FacultyAttendanceCalendar = () => {
                   isSelected ? "facal-cell-selected" : "",
                 ].filter(Boolean).join(" ")}
                 onClick={() => handleDayClick(cell.dateStr)}
-                disabled={!selectedAssignment || cell.future}
+                disabled={!selectedAssignment || cell.status === "future"}
                 title={label}
                 aria-label={label}
               >
@@ -294,11 +442,11 @@ const FacultyAttendanceCalendar = () => {
         <div className="facal-legend">
           <span className="facal-legend-item"><i className="facal-dot facal-dot-recorded" /><FaCheckCircle /> Recorded</span>
           <span className="facal-legend-item"><i className="facal-dot facal-dot-missing" /><FaTimesCircle /> Not recorded</span>
-          <span className="facal-legend-item"><i className="facal-dot facal-dot-future" /><FaMinusCircle /> Future / neutral</span>
+          <span className="facal-legend-item"><i className="facal-dot facal-dot-future" /><FaMinusCircle /> Future / no class</span>
         </div>
         <p className="facal-note">
           <FaInfoCircle />
-          Status is based on actual attendance records for the authenticated faculty and selected subject assignment. Older records without class/section/semester metadata are matched by faculty and subject.
+          Status follows the mapped timetable day order and saved attendance records for your faculty account. Older records without class/section/semester metadata are matched by faculty, subject and period.
         </p>
       </div>
 
@@ -316,10 +464,8 @@ const FacultyAttendanceCalendar = () => {
         </div>
 
         {!selectedDate && <p className="facal-details-empty">Click a green date to view details, or a red date to mark attendance for that day.</p>}
-        {selectedDate && loadingDetails && <p className="facal-details-empty">Loading attendance details...</p>}
-        {selectedDate && detailsError && <div className="facal-message facal-message-error">{detailsError}</div>}
 
-        {selectedDate && !loadingDetails && dayDetails && (
+        {selectedDate && dayDetails && (
           <>
             <div className="facal-summary-grid">
               <div className="facal-summary-card"><span>Total marked</span><strong>{dayDetails.summary?.totalMarked ?? 0}</strong></div>
@@ -330,7 +476,7 @@ const FacultyAttendanceCalendar = () => {
 
             <div className="facal-detail-meta">
               <span><strong>Subject:</strong> {dayDetails.assignment?.subject || "-"}</span>
-              <span><strong>Semester:</strong> {dayDetails.assignment?.semester || "-"}</span>
+              <span><strong>Class:</strong> {dayDetails.assignment?.classLabel || "-"}</span>
               <span><strong>Section:</strong> {dayDetails.assignment?.section || "-"}</span>
               <span><strong>Year/Dept:</strong> {[dayDetails.assignment?.year, dayDetails.assignment?.department].filter(Boolean).join(" / ") || "-"}</span>
             </div>
