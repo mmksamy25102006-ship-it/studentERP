@@ -8,9 +8,13 @@ import {
   FaBell,
 } from "react-icons/fa";
 import FacultyAttendanceCalendar from "../components/FacultyAttendanceCalendar";
+import { useAuth } from "../context/AuthContext";
 import API from "../api";
 import { DEFAULT_TIMETABLE_CONFIG } from "../data/timetableData";
 import "./FacultyDashboard.css";
+
+const normId = (value) =>
+  String(value ?? "").trim().toUpperCase();
 
 const getTodayDate = () => {
   const today = new Date();
@@ -18,8 +22,14 @@ const getTodayDate = () => {
 };
 
 const FacultyDashboard = () => {
+  const { user } = useAuth();
+  const facultyId = user?.facultyId || localStorage.getItem("facultyId") || "";
+
   const [todayClasses, setTodayClasses] = useState([]);
   const [todayMessage, setTodayMessage] = useState("");
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [subjectsCount, setSubjectsCount] = useState(0);
+  const [attendancePercent, setAttendancePercent] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -27,9 +37,16 @@ const FacultyDashboard = () => {
     const loadTodayClasses = async () => {
       try {
         setTodayMessage("");
-        const response = await API.get("/timetable/entries", {
-          params: { date: getTodayDate() },
-        });
+
+        const [response, meRes, studentsRes, attendanceRes] =
+          await Promise.all([
+            API.get("/timetable/entries", {
+              params: { date: getTodayDate() },
+            }),
+            API.get("/timetable/faculty/me"),
+            API.get("/students"),
+            API.get("/attendance"),
+          ]);
 
         if (!active) return;
 
@@ -67,6 +84,43 @@ const FacultyDashboard = () => {
 
         setTodayClasses(classes);
 
+        const studentsList = Array.isArray(studentsRes.data)
+          ? studentsRes.data
+          : studentsRes.data?.students || [];
+        setTotalStudents(studentsList.length);
+
+        const meEntries = Array.isArray(meRes.data?.entries)
+          ? meRes.data.entries
+          : [];
+        const subjectSet = new Set(
+          meEntries
+            .map((entry) =>
+              String(entry.subjectName || entry.subjectRaw || "").trim()
+            )
+            .filter(Boolean)
+        );
+        setSubjectsCount(subjectSet.size);
+
+        const attendanceList = Array.isArray(attendanceRes.data)
+          ? attendanceRes.data
+          : attendanceRes.data?.attendance || [];
+        const myAttendance = facultyId
+          ? attendanceList.filter(
+              (record) =>
+                normId(record.facultyId) === normId(facultyId)
+            )
+          : [];
+        const presentCount = myAttendance.filter(
+          (record) =>
+            String(record.status ?? "").trim().toLowerCase() ===
+            "present"
+        ).length;
+        setAttendancePercent(
+          myAttendance.length
+            ? Math.round((presentCount / myAttendance.length) * 100)
+            : 0
+        );
+
         if (classes.length === 0) {
           setTodayMessage(
             payload.warning ||
@@ -91,24 +145,24 @@ const FacultyDashboard = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [facultyId]);
 
   const stats = [
     {
       title: "Total Students",
-      value: "320",
+      value: String(totalStudents),
       icon: <FaUsers />,
       className: "students-stat",
     },
     {
       title: "Subjects",
-      value: "5",
+      value: String(subjectsCount),
       icon: <FaBookOpen />,
       className: "subjects-stat",
     },
     {
       title: "Attendance",
-      value: "94%",
+      value: `${attendancePercent}%`,
       icon: <FaClipboardCheck />,
       className: "attendance-stat",
     },
