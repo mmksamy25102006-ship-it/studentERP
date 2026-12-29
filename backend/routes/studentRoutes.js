@@ -34,6 +34,28 @@ router.get(
 
 // GET ONE STUDENT BY STUDENT ID
 router.get(
+  "/count",
+  verifyToken,
+  async (req, res) => {
+    try {
+      const count = await Student.countDocuments();
+
+      res.status(200).json({
+        success: true,
+        count,
+      });
+    } catch (error) {
+      console.error("GET STUDENTS COUNT ERROR:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch student count",
+      });
+    }
+  }
+);
+
+router.get(
   "/:studentId",
   verifyToken,
   ownsStudent("studentId"),
