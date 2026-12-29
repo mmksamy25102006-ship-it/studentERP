@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FaBookOpen,
   FaSearch,
@@ -10,59 +10,195 @@ import {
   FaChalkboardTeacher,
 } from "react-icons/fa";
 
+import API from "../../api";
+import { DEFAULT_TIMETABLE_CONFIG } from "../../data/timetableData";
 import "./MyClasses.css";
 
-const classData = [
-  {
-    id: 1,
-    subject: "Data Structures",
-    department: "B.Sc Computer Science",
-    year: "II Year",
-    section: "A",
-    students: 58,
-    room: "CS-201",
-    time: "09:00 AM - 10:00 AM",
-  },
-  {
-    id: 2,
-    subject: "Database Management System",
-    department: "BCA",
-    year: "III Year",
-    section: "B",
-    students: 62,
-    room: "IT-105",
-    time: "10:15 AM - 11:15 AM",
-  },
-  {
-    id: 3,
-    subject: "Operating Systems",
-    department: "B.Sc Information Technology",
-    year: "II Year",
-    section: "A",
-    students: 55,
-    room: "IT-203",
-    time: "01:30 PM - 02:30 PM",
-  },
-  {
-    id: 4,
-    subject: "Python Programming",
-    department: "BCA",
-    year: "I Year",
-    section: "C",
-    students: 64,
-    room: "LAB-2",
-    time: "02:45 PM - 03:45 PM",
-  },
-];
+const norm = (value) =>
+  String(value ?? "").trim().toUpperCase();
+
+const countStudentsForEntry = (students, entry) => {
+  const label = norm(entry.classLabel);
+  const department = norm(entry.department);
+  const program = norm(entry.program);
+  const year = norm(entry.classYear);
+  const section = norm(entry.section);
+
+  return students.filter((student) => {
+    const studentLabel = norm(student.classLabel);
+    const studentDepartment = norm(student.department);
+    const studentProgram = norm(student.program);
+    const studentYear = norm(student.year);
+    const studentSection = norm(student.section);
+
+    if (label && studentLabel) {
+      return studentLabel === label;
+    }
+
+    if (year && studentYear && department && studentDepartment) {
+      return (
+        studentYear === year &&
+        studentDepartment === department &&
+        (!program || !studentProgram || studentProgram === program) &&
+        (!section || !studentSection || studentSection === section)
+      );
+    }
+
+    return false;
+  }).length;
+};
+
+const getTodayDate = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
 
 const MyClasses = () => {
   const [search, setSearch] = useState("");
+  const [classData, setClassData] = useState([]);
+  const [todayCount, setTodayCount] = useState(0);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadClasses = async () => {
+      try {
+        setError("");
+
+        const [meRes, studentsRes, todayRes] =
+          await Promise.all([
+            API.get("/timetable/faculty/me"),
+            API.get("/students"),
+            API.get("/timetable/entries", {
+              params: { date: getTodayDate() },
+            }),
+          ]);
+
+        if (!active) return;
+
+        const me = meRes.data || {};
+        const entries = Array.isArray(me.entries)
+          ? me.entries
+          : [];
+
+        const studentData =
+          Array.isArray(studentsRes.data)
+            ? studentsRes.data
+            : studentsRes.data?.students ||
+              [];
+
+        const todayEntries =
+          Array.isArray(todayRes.data?.entries)
+            ? todayRes.data.entries
+            : [];
+
+        setTodayCount(todayEntries.length);
+
+        if (me.warning) {
+          setError(me.warning);
+        }
+
+        const grouped = new Map();
+
+        entries.forEach((entry) => {
+          const subject =
+            String(
+              entry.subjectName ||
+                entry.subjectRaw ||
+                ""
+            ).trim();
+
+          if (!subject) return;
+
+          const classLabel =
+            String(entry.classLabel || "").trim();
+
+          const key = `${norm(subject)}__${norm(classLabel)}`;
+
+          if (!grouped.has(key)) {
+            grouped.set(key, {
+              id: key,
+              subject,
+              classLabel,
+              department:
+                [entry.program, entry.department]
+                  .filter(Boolean)
+                  .join(" ") || classLabel,
+              year: entry.classYear || "",
+              section: entry.section || classLabel,
+              students: countStudentsForEntry(
+                studentData,
+                entry
+              ),
+              room: entry.labNo
+                ? `Lab ${entry.labNo}`
+                : entry.sessionType ===
+                    "LAB" ||
+                    entry.sessionType ===
+                      "PROJECT"
+                  ? "Lab"
+                  : "-",
+              times: new Set(),
+            });
+          }
+
+          const configPeriod =
+            DEFAULT_TIMETABLE_CONFIG.periods.find(
+              (item) =>
+                item.period === Number(entry.period)
+            );
+
+          if (configPeriod) {
+            grouped
+              .get(key)
+              .times.add(
+                `${configPeriod.start} - ${configPeriod.end}`
+              );
+          }
+        });
+
+        const classes = Array.from(
+          grouped.values()
+        ).map((item) => ({
+          id: item.id,
+          subject: item.subject,
+          department: item.department,
+          year: item.year,
+          section: item.section,
+          students: item.students,
+          room: item.room,
+          time: Array.from(item.times).join(", "),
+        }));
+
+        setClassData(classes);
+      } catch (err) {
+        if (active) {
+          setClassData([]);
+          setTodayCount(0);
+          setError(
+            err.response?.data?.message ||
+              "Unable to load your classes."
+          );
+        }
+      }
+    };
+
+    loadClasses();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredClasses = classData.filter(
     (item) =>
       item.subject.toLowerCase().includes(search.toLowerCase()) ||
       item.department.toLowerCase().includes(search.toLowerCase()) ||
-      item.section.toLowerCase().includes(search.toLowerCase())
+      item.section.toLowerCase().includes(search.toLowerCase()) ||
+      String(item.classLabel || "")
+        .toLowerCase()
+        .includes(search.toLowerCase())
   );
 
   const totalStudents = classData.reduce(
@@ -162,7 +298,7 @@ const MyClasses = () => {
 
           <div className="summary-content">
             <span>Today's Classes</span>
-            <strong>4</strong>
+            <strong>{todayCount}</strong>
           </div>
 
         </div>
@@ -321,8 +457,8 @@ const MyClasses = () => {
           <h3>No classes found</h3>
 
           <p>
-            Try searching with a different subject,
-            department or section.
+            {error ||
+              "Try searching with a different subject, department or section."}
           </p>
 
         </div>
