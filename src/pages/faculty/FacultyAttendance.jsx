@@ -29,6 +29,9 @@ import {
 
 import "./FacultyAttendance.css";
 
+const norm = (value) =>
+  String(value ?? "").trim().toUpperCase();
+
 /* =========================================================
    FACULTY ATTENDANCE
    ========================================================= */
@@ -39,6 +42,8 @@ const FacultyAttendance = () => {
      ======================================================= */
 
   const [students, setStudents] = useState([]);
+
+  const [allStudents, setAllStudents] = useState([]);
 
   /* -------------------------------------------------------
      Every attendance record this faculty member can read,
@@ -438,12 +443,32 @@ const FacultyAttendance = () => {
                   student.name ||
                   "Unknown Student",
 
+                classLabel:
+                  student.classLabel ||
+                  "",
+
+                department:
+                  student.department ||
+                  "",
+
+                program:
+                  student.program ||
+                  "",
+
+                year:
+                  student.year ||
+                  "",
+
+                section:
+                  student.section ||
+                  "",
+
                 status: "Present",
               };
             }
           );
 
-        setStudents(
+        setAllStudents(
           formattedStudents
         );
       } catch (err) {
@@ -463,6 +488,119 @@ const FacultyAttendance = () => {
 
     loadStudents();
   }, []);
+
+  const timetableEntry =
+    selectedClass?.items?.[0] || null;
+
+  const classLabel =
+    timetableEntry?.classLabel || "";
+
+  const classDepartment =
+    timetableEntry?.department || "";
+
+  const classProgram =
+    timetableEntry?.program || "";
+
+  const classYear =
+    timetableEntry?.classYear || "";
+
+  const classSection =
+    timetableEntry?.section || "";
+
+  const classKey = [
+    classLabel,
+    classDepartment,
+    classProgram,
+    classYear,
+    classSection,
+  ]
+    .map(norm)
+    .join("|");
+
+  const classStudents = useMemo(() => {
+    if (
+      !classKey ||
+      !classKey.replace(/\|/g, "")
+    ) {
+      return [];
+    }
+
+    const targetLabel = norm(classLabel);
+    const targetDepartment = norm(classDepartment);
+    const targetProgram = norm(classProgram);
+    const targetYear = norm(classYear);
+    const targetSection = norm(classSection);
+
+    return allStudents.filter(
+      (student) => {
+        const studentLabel = norm(
+          student.classLabel
+        );
+        const studentDepartment = norm(
+          student.department
+        );
+        const studentProgram = norm(
+          student.program
+        );
+        const studentYear = norm(
+          student.year
+        );
+        const studentSection = norm(
+          student.section
+        );
+
+        if (
+          targetLabel &&
+          studentLabel
+        ) {
+          return (
+            studentLabel === targetLabel
+          );
+        }
+
+        if (
+          targetYear &&
+          studentYear &&
+          targetDepartment &&
+          studentDepartment
+        ) {
+          return (
+            studentYear ===
+              targetYear &&
+            studentDepartment ===
+              targetDepartment &&
+            (!targetProgram ||
+              !studentProgram ||
+              studentProgram ===
+                targetProgram) &&
+            (!targetSection ||
+              !studentSection ||
+              studentSection ===
+                targetSection)
+          );
+        }
+
+        return false;
+      }
+    );
+  }, [
+    allStudents,
+    classKey,
+    classLabel,
+    classDepartment,
+    classProgram,
+    classYear,
+    classSection,
+  ]);
+
+  useEffect(() => {
+    setStudents(
+      classStudents.map((student) => ({
+        ...student,
+        status: "Present",
+      }))
+    );
+  }, [classStudents]);
 
   /* =======================================================
      LOAD ATTENDANCE RECORDS FOR THE LIFETIME COLUMN
@@ -558,6 +696,20 @@ const FacultyAttendance = () => {
                   .trim()
                   .toLowerCase();
 
+              const matchesClass =
+                (!norm(record.department) ||
+                  !norm(classDepartment) ||
+                  norm(record.department) ===
+                    norm(classDepartment)) &&
+                (!norm(record.year) ||
+                  !norm(classYear) ||
+                  norm(record.year) ===
+                    norm(classYear)) &&
+                (!norm(record.section) ||
+                  !norm(classSection) ||
+                  norm(record.section) ===
+                    norm(classSection));
+
               return (
                 record.date ===
                   selectedDate &&
@@ -565,6 +717,7 @@ const FacultyAttendance = () => {
                   String(selectedPeriod) &&
                 recordSubject ===
                   selectedSubject &&
+                matchesClass &&
                 recordStudentId
               );
             }
@@ -629,7 +782,15 @@ const FacultyAttendance = () => {
         );
       }
     },
-    [selectedDate, selectedPeriod, subject]
+    [
+      selectedDate,
+      selectedPeriod,
+      subject,
+      classKey,
+      classDepartment,
+      classYear,
+      classSection,
+    ]
   );
 
   /* =======================================================
