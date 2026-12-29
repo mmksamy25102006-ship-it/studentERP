@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   FaUserTie,
   FaUsers,
@@ -7,9 +8,91 @@ import {
   FaBell,
 } from "react-icons/fa";
 import FacultyAttendanceCalendar from "../components/FacultyAttendanceCalendar";
+import API from "../api";
+import { DEFAULT_TIMETABLE_CONFIG } from "../data/timetableData";
 import "./FacultyDashboard.css";
 
+const getTodayDate = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
+
 const FacultyDashboard = () => {
+  const [todayClasses, setTodayClasses] = useState([]);
+  const [todayMessage, setTodayMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadTodayClasses = async () => {
+      try {
+        setTodayMessage("");
+        const response = await API.get("/timetable/entries", {
+          params: { date: getTodayDate() },
+        });
+
+        if (!active) return;
+
+        const payload = response.data || {};
+        const entries = Array.isArray(payload.entries)
+          ? payload.entries
+          : [];
+
+        const classes = entries
+          .map((entry) => {
+            const period = Number(entry.period);
+            const configPeriod =
+              DEFAULT_TIMETABLE_CONFIG.periods.find(
+                (item) => item.period === period
+              );
+
+            return {
+              subject:
+                String(entry.subjectName || entry.subjectRaw || "").trim(),
+              section: entry.classLabel || "",
+              time: configPeriod
+                ? `${configPeriod.start} - ${configPeriod.end}`
+                : "",
+              room: entry.labNo
+                ? `Lab ${entry.labNo}`
+                : entry.sessionType === "LAB" ||
+                    entry.sessionType === "PROJECT"
+                  ? "Lab"
+                  : "-",
+              period,
+            };
+          })
+          .filter((item) => item.subject)
+          .sort((a, b) => a.period - b.period);
+
+        setTodayClasses(classes);
+
+        if (classes.length === 0) {
+          setTodayMessage(
+            payload.warning ||
+              (payload.resolution?.state === "HOLIDAY"
+                ? "Holiday - no classes scheduled today."
+                : "No classes scheduled for today.")
+          );
+        }
+      } catch (err) {
+        if (active) {
+          setTodayClasses([]);
+          setTodayMessage(
+            err.response?.data?.message ||
+              "Unable to load today's classes."
+          );
+        }
+      }
+    };
+
+    loadTodayClasses();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stats = [
     {
       title: "Total Students",
@@ -31,30 +114,9 @@ const FacultyDashboard = () => {
     },
     {
       title: "Classes Today",
-      value: "4",
+      value: String(todayClasses.length),
       icon: <FaChalkboardTeacher />,
       className: "classes-stat",
-    },
-  ];
-
-  const classes = [
-    {
-      subject: "Database Management System",
-      section: "III CSE - A",
-      time: "09:00 AM",
-      room: "A-201",
-    },
-    {
-      subject: "Operating System",
-      section: "III CSE - B",
-      time: "11:00 AM",
-      room: "A-203",
-    },
-    {
-      subject: "Java Programming",
-      section: "II CSE - A",
-      time: "02:00 PM",
-      room: "Lab-2",
     },
   ];
 
@@ -137,14 +199,20 @@ const FacultyDashboard = () => {
 
               <tbody>
 
-                {classes.map((item, index) => (
-                  <tr key={index}>
-                    <td>{item.subject}</td>
-                    <td>{item.section}</td>
-                    <td>{item.time}</td>
-                    <td>{item.room}</td>
+                {todayClasses.length === 0 ? (
+                  <tr>
+                    <td colSpan="4">{todayMessage || "No classes scheduled for today."}</td>
                   </tr>
-                ))}
+                ) : (
+                  todayClasses.map((item, index) => (
+                    <tr key={index}>
+                      <td>{item.subject}</td>
+                      <td>{item.section}</td>
+                      <td>{item.time}</td>
+                      <td>{item.room}</td>
+                    </tr>
+                  ))
+                )}
 
               </tbody>
 
