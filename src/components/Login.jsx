@@ -267,8 +267,12 @@ const Login = () => {
 
     <label className="remember-me">
 
-      <input type="checkbox" />
-
+  <input
+    type="checkbox"
+    id="remember-me"
+    name="rememberMe"
+  />
+  
       <span>Remember me</span>
 
     </label>

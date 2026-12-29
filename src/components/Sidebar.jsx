@@ -363,11 +363,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
       icon: <FaCalendarAlt />,
       path: "/studenttimetable",
     },
-    {
-      title: "Notices",
-      icon: <FaBullhorn />,
-      path: "/faculty/notices",
-    },
+  
     {
       title: "Library",
       icon: <FaBook />,
