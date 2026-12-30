@@ -24,12 +24,8 @@ const normSubject = (value) =>
     .replace(/[^a-z0-9]+/g, " ");
 
 const SEMESTER_TO_TIMETABLE = {
-  "Semester I": { classYear: "I", semesterType: "ODD" },
-  "Semester II": { classYear: "I", semesterType: "EVEN" },
-  "Semester III": { classYear: "II", semesterType: "ODD" },
-  "Semester IV": { classYear: "II", semesterType: "EVEN" },
-  "Semester V": { classYear: "III", semesterType: "ODD" },
-  "Semester VI": { classYear: "III", semesterType: "EVEN" },
+  "Semester V": { classYear: "III" },
+  "Semester VI": { classYear: "III" },
 };
 
 /* =========================================================
@@ -61,10 +57,6 @@ const initialStudents = [
 ];
 
 const semesters = [
-  "Semester I",
-  "Semester II",
-  "Semester III",
-  "Semester IV",
   "Semester V",
   "Semester VI",
 ];
@@ -133,7 +125,7 @@ const FacultyMarks = () => {
     useState(initialStudents[0].rollNo);
 
   const [selectedSemester, setSelectedSemester] =
-    useState("Semester I");
+    useState("Semester V");
 
   const [facultySubjects, setFacultySubjects] = useState([]);
 
@@ -174,12 +166,14 @@ const FacultyMarks = () => {
       const filtered = semesterConfig
         ? entries.filter(
             (entry) =>
-              (!entry.semesterType ||
+              (!semesterConfig.semesterType ||
+                !entry.semesterType ||
                 String(entry.semesterType)
                   .trim()
                   .toUpperCase() ===
                   semesterConfig.semesterType) &&
-              (!entry.classYear ||
+              (!semesterConfig.classYear ||
+                !entry.classYear ||
                 String(entry.classYear)
                   .trim()
                   .toUpperCase() ===
