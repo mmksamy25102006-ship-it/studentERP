@@ -17,6 +17,21 @@ import API from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import "./FacultyMarks.css";
 
+const normSubject = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+
+const SEMESTER_TO_TIMETABLE = {
+  "Semester I": { classYear: "I", semesterType: "ODD" },
+  "Semester II": { classYear: "I", semesterType: "EVEN" },
+  "Semester III": { classYear: "II", semesterType: "ODD" },
+  "Semester IV": { classYear: "II", semesterType: "EVEN" },
+  "Semester V": { classYear: "III", semesterType: "ODD" },
+  "Semester VI": { classYear: "III", semesterType: "EVEN" },
+};
+
 /* =========================================================
    DEFAULT STUDENTS
    Used only when no students exist in MongoDB yet
@@ -144,29 +159,56 @@ const FacultyMarks = () => {
 
     try {
       const response = await API.get(
-        `/faculty-subjects/faculty/${encodeURIComponent(
-          facultyId
-        )}?semester=${encodeURIComponent(selectedSemester)}`
+        "/timetable/faculty/me"
       );
 
-      /*
-       * Backend currently returns:
-       *
-       * {
-       *   success: true,
-       *   subjects: [...]
-       * }
-       *
-       * Support both "subjects" and "assignments"
-       * so the frontend remains compatible.
-       */
+      const entries = Array.isArray(
+        response.data?.entries
+      )
+        ? response.data.entries
+        : [];
 
-      const assignments =
-        Array.isArray(response.data)
-          ? response.data
-          : response.data?.subjects ||
-            response.data?.assignments ||
-            [];
+      const semesterConfig =
+        SEMESTER_TO_TIMETABLE[selectedSemester];
+
+      const filtered = semesterConfig
+        ? entries.filter(
+            (entry) =>
+              (!entry.semesterType ||
+                String(entry.semesterType)
+                  .trim()
+                  .toUpperCase() ===
+                  semesterConfig.semesterType) &&
+              (!entry.classYear ||
+                String(entry.classYear)
+                  .trim()
+                  .toUpperCase() ===
+                  semesterConfig.classYear)
+          )
+        : entries;
+
+      const unique = new Map();
+
+      filtered.forEach((entry) => {
+        const label = String(
+          entry.subjectName ||
+            entry.subjectRaw ||
+            ""
+        ).trim();
+        const key = normSubject(label);
+
+        if (key && !unique.has(key)) {
+          unique.set(key, label);
+        }
+      });
+
+      const assignments = Array.from(
+        unique.values()
+      ).map((subject) => ({
+        subject,
+        credits: 3,
+        facultyId,
+      }));
 
       setFacultySubjects(assignments);
 
@@ -222,8 +264,11 @@ const FacultyMarks = () => {
           const savedSubject =
             savedSubjects.find(
               (item) =>
-                item.subject ===
-                assignment.subject
+                normSubject(
+                  item.subject ||
+                    item.subjectName
+                ) ===
+                normSubject(assignment.subject)
             );
 
           return {
