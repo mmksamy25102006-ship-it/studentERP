@@ -7,6 +7,7 @@ import {
 import "./Attendance.css";
 import API from "../api";
 import { useAuth } from "../context/AuthContext";
+import { DEFAULT_TIMETABLE_CONFIG } from "../data/timetableData";
 
 import {
   FaCalendarCheck,
@@ -20,83 +21,35 @@ import {
 } from "react-icons/fa";
 
 /* =========================================================
-   EXISTING STUDENTERP TIMETABLE
-   ========================================================= */
-
-const timetable = [
-  {
-    day: "Monday",
-    periods: [
-      "DBMS",
-      "Operating System",
-      "Break",
-      "Computer Networks",
-      "Java",
-      "Lab",
-    ],
-  },
-  {
-    day: "Tuesday",
-    periods: [
-      "Java",
-      "DBMS",
-      "Break",
-      "Software Engineering",
-      "Maths",
-      "Lab",
-    ],
-  },
-  {
-    day: "Wednesday",
-    periods: [
-      "Computer Networks",
-      "Java",
-      "Break",
-      "DBMS",
-      "Operating System",
-      "Seminar",
-    ],
-  },
-  {
-    day: "Thursday",
-    periods: [
-      "Maths",
-      "DBMS",
-      "Break",
-      "Java",
-      "Software Engineering",
-      "Library",
-    ],
-  },
-  {
-    day: "Friday",
-    periods: [
-      "Operating System",
-      "Computer Networks",
-      "Break",
-      "Java Lab",
-      "Project",
-      "Sports",
-    ],
-  },
-];
-
-/* =========================================================
-   TIMINGS
-   ========================================================= */
-
-const timings = [
-  "9:00 - 10:00",
-  "10:00 - 11:00",
-  "11:00 - 11:15",
-  "11:15 - 12:15",
-  "12:15 - 1:15",
-  "2:00 - 4:00",
-];
-
-/* =========================================================
    HELPERS
    ========================================================= */
+
+const buildClassItems = (entries) =>
+  entries
+    .map((entry) => {
+      const actualPeriod = Number(entry.period);
+      const configPeriod =
+        DEFAULT_TIMETABLE_CONFIG.periods.find(
+          (item) => item.period === actualPeriod
+        );
+
+      return {
+        actualPeriod,
+        subject: String(
+          entry.subjectName || entry.subjectRaw || ""
+        ).trim(),
+        timing: configPeriod
+          ? `${configPeriod.start} - ${configPeriod.end}`
+          : "",
+      };
+    })
+    .filter(
+      (item) =>
+        item.subject &&
+        item.actualPeriod >= 1 &&
+        item.actualPeriod <= 5
+    )
+    .sort((a, b) => a.actualPeriod - b.actualPeriod);
 
 const getDayName = (date) => {
   return date.toLocaleDateString("en-US", {
@@ -214,6 +167,8 @@ const Attendance = () => {
   const { user } = useAuth();
 
   const [attendance, setAttendance] = useState([]);
+  const [todayEntries, setTodayEntries] = useState([]);
+  const [tomorrowEntries, setTomorrowEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -262,40 +217,62 @@ const Attendance = () => {
   }, [user]);
 
   /* =======================================================
-     TODAY'S TIMETABLE
-
-     Break is removed.
-
-     Display:
-     1, 2, 3, 4, 5
-
-     Actual timetable periods remain:
-     1, 2, 4, 5, 6
+     TODAY'S AND TOMORROW'S TIMETABLE
      ======================================================= */
 
-  const todayClasses = useMemo(() => {
-    const schedule = timetable.find(
-      (item) =>
-        item.day === todayDay
-    );
+  useEffect(() => {
+    let active = true;
 
-    if (!schedule) {
-      return [];
-    }
+    const fetchTimetable = async () => {
+      if (!studentId) {
+        setTodayEntries([]);
+        setTomorrowEntries([]);
+        return;
+      }
 
-    return schedule.periods
-      .map((subject, index) => ({
-        actualPeriod: index + 1,
-        subject,
-        timing: timings[index],
-      }))
-      .filter(
-        (item) =>
-          item.subject &&
-          item.subject.toLowerCase() !==
-            "break"
-      );
-  }, [todayDay]);
+      try {
+        const [todayRes, tomorrowRes] =
+          await Promise.all([
+            API.get("/timetable/entries", {
+              params: { date: getDateKey(today) },
+            }),
+            API.get("/timetable/entries", {
+              params: { date: getDateKey(tomorrow) },
+            }),
+          ]);
+
+        if (!active) return;
+
+        setTodayEntries(
+          Array.isArray(todayRes.data?.entries)
+            ? todayRes.data.entries
+            : []
+        );
+
+        setTomorrowEntries(
+          Array.isArray(tomorrowRes.data?.entries)
+            ? tomorrowRes.data.entries
+            : []
+        );
+      } catch (err) {
+        if (active) {
+          setTodayEntries([]);
+          setTomorrowEntries([]);
+        }
+      }
+    };
+
+    fetchTimetable();
+
+    return () => {
+      active = false;
+    };
+  }, [studentId, today, tomorrow]);
+
+  const todayClasses = useMemo(
+    () => buildClassItems(todayEntries),
+    [todayEntries]
+  );
 
   /* =======================================================
      UPCOMING TIMETABLE
@@ -303,29 +280,10 @@ const Attendance = () => {
      ONLY TOMORROW
      ======================================================= */
 
-  const upcomingClasses = useMemo(() => {
-    const schedule = timetable.find(
-      (item) =>
-        item.day === tomorrowDay
-    );
-
-    if (!schedule) {
-      return [];
-    }
-
-    return schedule.periods
-      .map((subject, index) => ({
-        actualPeriod: index + 1,
-        subject,
-        timing: timings[index],
-      }))
-      .filter(
-        (item) =>
-          item.subject &&
-          item.subject.toLowerCase() !==
-            "break"
-      );
-  }, [tomorrowDay]);
+  const upcomingClasses = useMemo(
+    () => buildClassItems(tomorrowEntries),
+    [tomorrowEntries]
+  );
 
   /* =======================================================
      FETCH ATTENDANCE API
@@ -513,7 +471,8 @@ const Attendance = () => {
         const recordSubject =
           item.subject ||
           item.course ||
-          item.subjectName;
+          item.subjectName ||
+          item.subjectRaw;
 
         /*
          * Period
