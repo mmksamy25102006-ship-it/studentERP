@@ -24,8 +24,93 @@ const normSubject = (value) =>
     .replace(/[^a-z0-9]+/g, " ");
 
 const SEMESTER_TO_TIMETABLE = {
+  "Semester I": { classYear: "I" },
+  "Semester II": { classYear: "I" },
+  "Semester III": { classYear: "II" },
+  "Semester IV": { classYear: "II" },
   "Semester V": { classYear: "III" },
   "Semester VI": { classYear: "III" },
+};
+
+const normalizeYear = (value) => {
+  const raw = String(value ?? "")
+    .trim()
+    .toUpperCase();
+
+  if (
+    raw.includes("III") ||
+    raw.includes("THIRD") ||
+    raw.includes("3")
+  ) {
+    return "III";
+  }
+
+  if (
+    raw.includes("II") ||
+    raw.includes("SECOND") ||
+    raw.includes("2")
+  ) {
+    return "II";
+  }
+
+  if (
+    raw.includes("I") ||
+    raw.includes("FIRST") ||
+    raw.includes("1")
+  ) {
+    return "I";
+  }
+
+  return "";
+};
+
+const resolveTargetYear = (
+  studentYear,
+  semester
+) =>
+  normalizeYear(studentYear) ||
+  SEMESTER_TO_TIMETABLE[semester]?.classYear ||
+  "";
+
+const buildTimetableAssignments = (
+  entries,
+  targetYear,
+  facultyId
+) => {
+  const unique = new Map();
+
+  entries.forEach((entry) => {
+    const entryYear = normalizeYear(
+      entry.classYear
+    );
+
+    if (
+      targetYear &&
+      entryYear &&
+      entryYear !== targetYear
+    ) {
+      return;
+    }
+
+    const label = String(
+      entry.subjectName ||
+        entry.subjectRaw ||
+        ""
+    ).trim();
+    const key = normSubject(label);
+
+    if (key && !unique.has(key)) {
+      unique.set(key, label);
+    }
+  });
+
+  return Array.from(unique.values()).map(
+    (subject) => ({
+      subject,
+      credits: 3,
+      facultyId,
+    })
+  );
 };
 
 /* =========================================================
@@ -57,6 +142,10 @@ const initialStudents = [
 ];
 
 const semesters = [
+  "Semester I",
+  "Semester II",
+  "Semester III",
+  "Semester IV",
   "Semester V",
   "Semester VI",
 ];
@@ -125,7 +214,10 @@ const FacultyMarks = () => {
     useState(initialStudents[0].rollNo);
 
   const [selectedSemester, setSelectedSemester] =
-    useState("Semester V");
+    useState("Semester I");
+
+  const [timetableEntries, setTimetableEntries] =
+    useState([]);
 
   const [facultySubjects, setFacultySubjects] = useState([]);
 
@@ -145,6 +237,7 @@ const FacultyMarks = () => {
 
   const fetchFacultySubjects = useCallback(async () => {
     if (!facultyId) {
+      setTimetableEntries([]);
       setFacultySubjects([]);
       return [];
     }
@@ -160,64 +253,21 @@ const FacultyMarks = () => {
         ? response.data.entries
         : [];
 
-      const semesterConfig =
-        SEMESTER_TO_TIMETABLE[selectedSemester];
+      setTimetableEntries(entries);
 
-      const filtered = semesterConfig
-        ? entries.filter(
-            (entry) =>
-              (!semesterConfig.semesterType ||
-                !entry.semesterType ||
-                String(entry.semesterType)
-                  .trim()
-                  .toUpperCase() ===
-                  semesterConfig.semesterType) &&
-              (!semesterConfig.classYear ||
-                !entry.classYear ||
-                String(entry.classYear)
-                  .trim()
-                  .toUpperCase() ===
-                  semesterConfig.classYear)
-          )
-        : entries;
-
-      const unique = new Map();
-
-      filtered.forEach((entry) => {
-        const label = String(
-          entry.subjectName ||
-            entry.subjectRaw ||
-            ""
-        ).trim();
-        const key = normSubject(label);
-
-        if (key && !unique.has(key)) {
-          unique.set(key, label);
-        }
-      });
-
-      const assignments = Array.from(
-        unique.values()
-      ).map((subject) => ({
-        subject,
-        credits: 3,
-        facultyId,
-      }));
-
-      setFacultySubjects(assignments);
-
-      return assignments;
+      return entries;
     } catch (err) {
       console.error(
         "FETCH FACULTY SUBJECTS ERROR:",
         err
       );
 
+      setTimetableEntries([]);
       setFacultySubjects([]);
 
       return [];
     }
-  }, [facultyId, selectedSemester]);
+  }, [facultyId]);
 
   /* =======================================================
      LOAD SELECTED STUDENT SUBJECTS
@@ -344,10 +394,10 @@ const FacultyMarks = () => {
        * for the selected semester.
        */
 
-      const assignments =
+      const timetableData =
         await fetchFacultySubjects();
 
-      if (assignments.length === 0) {
+      if (timetableData.length === 0) {
         setSubjects([]);
       }
 
@@ -383,6 +433,12 @@ const FacultyMarks = () => {
                 name:
                   student.name ||
                   "Student",
+
+                year:
+                  student.year || "",
+
+                classLabel:
+                  student.classLabel || "",
               })
             );
 
@@ -466,6 +522,12 @@ const FacultyMarks = () => {
               name:
                 mark.name ||
                 "Student",
+
+              year:
+                mark.year || "",
+
+              classLabel:
+                mark.classLabel || "",
             }
           );
         }
@@ -483,7 +545,26 @@ const FacultyMarks = () => {
       const combinedStudents =
         Array.from(
           existingStudentMap.values()
-        );
+        ).map((student) => {
+          const matched =
+            studentList.find(
+              (item) =>
+                item.rollNo ===
+                student.rollNo
+            );
+
+          return {
+            ...student,
+            year:
+              student.year ||
+              matched?.year ||
+              "",
+            classLabel:
+              student.classLabel ||
+              matched?.classLabel ||
+              "",
+          };
+        });
 
       setStudents(
         combinedStudents
@@ -527,6 +608,31 @@ const FacultyMarks = () => {
             mark.semester ===
               selectedSemester
         );
+
+      const activeStudent =
+        combinedStudents.find(
+          (student) =>
+            student.rollNo ===
+            activeRollNo
+        );
+
+      const targetYear =
+        resolveTargetYear(
+          activeStudent?.year ||
+            activeStudent?.classLabel,
+          selectedSemester
+        );
+
+      const assignments =
+        buildTimetableAssignments(
+          timetableData,
+          targetYear,
+          facultyId
+        );
+
+      setFacultySubjects(
+        assignments
+      );
 
       loadStudentSubjects(
         selectedMark,
@@ -597,9 +703,33 @@ const FacultyMarks = () => {
             item.semester === selectedSemester
         ) || null;
 
+      const selectedStudent =
+        students.find(
+          (student) =>
+            student.rollNo === rollNo
+        );
+
+      const targetYear =
+        resolveTargetYear(
+          selectedStudent?.year ||
+            selectedStudent?.classLabel,
+          selectedSemester
+        );
+
+      const assignments =
+        buildTimetableAssignments(
+          timetableEntries,
+          targetYear,
+          facultyId
+        );
+
+      setFacultySubjects(
+        assignments
+      );
+
       loadStudentSubjects(
         markData,
-        facultySubjects
+        assignments
       );
     };
 
