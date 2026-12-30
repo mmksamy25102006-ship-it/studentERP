@@ -11,10 +11,43 @@ import API from "../api";
 
 import "./Marks.css";
 
+const normSubject = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+
+const findMarksForSubject = (rawSubjects, subjectName) => {
+  const target = normSubject(subjectName);
+  if (!target) return null;
+
+  return (
+    rawSubjects.find((item) => {
+      const candidate = normSubject(
+        item.subject || item.subjectName || item.course
+      );
+      return candidate && candidate === target;
+    }) ||
+    rawSubjects.find((item) => {
+      const candidate = normSubject(
+        item.subject || item.subjectName || item.course
+      );
+      return (
+        candidate &&
+        candidate.length >= 3 &&
+        target.length >= 3 &&
+        (candidate.includes(target) || target.includes(candidate))
+      );
+    }) ||
+    null
+  );
+};
+
 const Marks = () => {
   const { user, loading: authLoading } = useAuth();
 
   const [student, setStudent] = useState(null);
+  const [timetableSubjects, setTimetableSubjects] = useState([]);
   const [activeTab, setActiveTab] = useState("internal");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -169,6 +202,68 @@ const Marks = () => {
   ]);
 
   /* =========================================================
+     TIMETABLE SUBJECTS
+  ========================================================= */
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchTimetableSubjects = async () => {
+      if (
+        authLoading ||
+        !user ||
+        user.role !== "student"
+      ) {
+        setTimetableSubjects([]);
+        return;
+      }
+
+      try {
+        const response = await API.get(
+          "/timetable/entries"
+        );
+
+        if (!active) return;
+
+        const entries = Array.isArray(
+          response.data?.entries
+        )
+          ? response.data.entries
+          : [];
+
+        const unique = new Map();
+
+        entries.forEach((entry) => {
+          const label = String(
+            entry.subjectName ||
+              entry.subjectRaw ||
+              ""
+          ).trim();
+          const key = normSubject(label);
+
+          if (key && !unique.has(key)) {
+            unique.set(key, label);
+          }
+        });
+
+        setTimetableSubjects(
+          Array.from(unique.values())
+        );
+      } catch (err) {
+        if (active) {
+          setTimetableSubjects([]);
+        }
+      }
+    };
+
+    fetchTimetableSubjects();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
+
+  /* =========================================================
      SUBJECT DATA
   ========================================================= */
 
@@ -177,35 +272,57 @@ const Marks = () => {
       return [];
     }
 
-    if (
-      Array.isArray(student.subjects)
-    ) {
-      return student.subjects;
+    const rawSubjects = Array.isArray(
+      student.subjects
+    )
+      ? student.subjects
+      : [
+          {
+            subject: "Overall",
+            credits: 0,
+            internal1:
+              student.internal1 || 0,
+            internal2:
+              student.internal2 || 0,
+            assignment:
+              student.assignment || 0,
+            lab: student.lab || 0,
+            grade: student.grade || "-",
+            gradePoints:
+              student.gradePoints || 0,
+          },
+        ];
+
+    if (!timetableSubjects.length) {
+      return rawSubjects;
     }
 
-    /*
-     * Supports old localStorage structure.
-     */
+    return timetableSubjects.map(
+      (label) => {
+        const matched =
+          findMarksForSubject(
+            rawSubjects,
+            label
+          ) || {};
 
-    return [
-      {
-        subject: "Overall",
-        credits: 0,
-        internal1:
-          student.internal1 || 0,
-        internal2:
-          student.internal2 || 0,
-        assignment:
-          student.assignment || 0,
-        lab:
-          student.lab || 0,
-        grade:
-          student.grade || "-",
-        gradePoints:
-          student.gradePoints || 0,
-      },
-    ];
-  }, [student]);
+        return {
+          ...matched,
+          subject: label,
+          credits: matched.credits || 0,
+          internal1:
+            matched.internal1 || 0,
+          internal2:
+            matched.internal2 || 0,
+          assignment:
+            matched.assignment || 0,
+          lab: matched.lab || 0,
+          grade: matched.grade || "-",
+          gradePoints:
+            matched.gradePoints || 0,
+        };
+      }
+    );
+  }, [student, timetableSubjects]);
 
   /* =========================================================
      CALCULATE INTERNAL TOTAL
